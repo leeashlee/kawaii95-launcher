@@ -32,6 +32,7 @@ It was built for the ALT MIVE Style Folder 2 (`AT-M140`). Any Android 10+ phone 
 <p>
   <img src="docs/screenshots/camp-start.png" width="200" alt="The Start menu with Settings, theme switch, Credits and Home app">
   <img src="docs/screenshots/camp-lock.png" width="200" alt="The lock screen skin: lock.exe clock with the pet, inbox, and the welcome log-on box">
+  <img src="docs/screenshots/girly-lock.png" width="200" alt="The lock screen skin in Retro Girly">
 </p>
 
 Screenshots are from the phone itself (480 × 800). The art in them comes from the purchased
