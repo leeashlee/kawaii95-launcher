@@ -9,6 +9,31 @@ Everything works from the keypad and D-pad, and touch works as well.
 It was built for the ALT MIVE Style Folder 2 (`AT-M140`). Any Android 10+ phone with a
 480 × 800 screen should run it the same way.
 
+## Screenshots
+
+**Cozy Camp**
+
+<p>
+  <img src="docs/screenshots/camp-home.png" width="200" alt="Cozy Camp: Home page with the clock, pet and app tiles">
+  <img src="docs/screenshots/camp-widgets.png" width="200" alt="Cozy Camp: Widgets page with weather, steps and radio">
+  <img src="docs/screenshots/camp-photos.png" width="200" alt="Cozy Camp: Photos page with three photo frames">
+  <img src="docs/screenshots/camp-programs.png" width="200" alt="Cozy Camp: Programs page listing apps">
+</p>
+
+**Retro Girly**
+
+<p>
+  <img src="docs/screenshots/girly-home.png" width="200" alt="Retro Girly: Home page">
+  <img src="docs/screenshots/girly-widgets.png" width="200" alt="Retro Girly: Widgets page">
+  <img src="docs/screenshots/girly-photos.png" width="200" alt="Retro Girly: Photos page">
+  <img src="docs/screenshots/girly-programs.png" width="200" alt="Retro Girly: Programs page">
+</p>
+
+<p><img src="docs/screenshots/camp-start.png" width="200" alt="The Start menu with Settings, theme switch, Credits and Home app"></p>
+
+Screenshots are from the phone itself (480 × 800). The art in them comes from the purchased
+packs and is not part of this repo (see below).
+
 ## Pages
 
 `Home · Widgets · Tools · Photos · Programs`. Move between them with the D-pad on the edges,
