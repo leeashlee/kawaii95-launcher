@@ -5,13 +5,14 @@ Re-skins the Style Folder 2 outer screen (`com.hnlens.app.subdisplay`, 284×240)
 
 What each overlay replaces:
 - **The whole outer-screen layout** (`activity_main`):
-  - a frame with a beveled window and a title bar, with the date (DotGothic16) at its right;
+  - a frame with a beveled window and a mini Win95 title bar on every screen: heart icon, the date
+    (DotGothic16) as the title, and pixel minimise/maximise/close buttons;
   - a 96 px pixel pet in a box on its own line, with the VT323 clock centred under it;
   - a bottom strip with the status icons.
 - **Every OEM mode screen** (incoming call, missed calls, SMS, music, radio, alarm, timer, steps,
   charging): kept, restyled with the theme colours and the pixel fonts (numbers bigger, labels smaller, so a
   count reads before its label).
-- **Music, iPod style**: an art box with the player's icon, then the app name, title and artist. The
+- **Music, iPod style**: an art box (the player's icon, or the cover with the hook) beside title and artist. The
   time row (`1:23 [=====   ] -2:10`) stays hidden unless the hook below is on.
 - **App and status icons**: replaced with icon-pack pictures. Camp uses Cozy Bakery and PIXEL
   ICONS; girly uses Retro Girly at its native 16/24/32 px sizes. The battery, SIM and sound glyphs
