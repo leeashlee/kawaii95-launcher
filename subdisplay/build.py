@@ -131,7 +131,7 @@ def pet_gif(name, size, dst):
 
 def winbtns(t, dst):
     """Win95 minimise / maximise / close buttons, drawn pixel by pixel at device size."""
-    W, H, GAP = 18, 16, 2
+    W, H, GAP = 22, 20, 2
     hexc = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
     face, ink, soft, white = hexc(t["cream"]), hexc(t["ink"]), hexc(t["bevel"]), (255, 255, 255, 255)
     img = Image.new("RGBA", (3 * W + 2 * GAP, H), (0, 0, 0, 0))
@@ -146,14 +146,14 @@ def winbtns(t, dst):
         rect(o + 1, 1, o + W - 2, H - 2, soft)              # inner shadow
         rect(o + 1, 1, o + W - 3, H - 3, face)
         if i == 0:                                          # _
-            rect(o + 5, 10, o + 11, 11, ink)
+            rect(o + 6, 13, o + 14, 14, ink)
         elif i == 1:                                        # []
-            rect(o + 4, 3, o + 12, 11, ink)
-            rect(o + 5, 5, o + 11, 10, face)
+            rect(o + 5, 4, o + 15, 14, ink)
+            rect(o + 6, 7, o + 14, 13, face)
         else:                                               # x
-            for k in range(7):
-                rect(o + 5 + k, 4 + k, o + 6 + k, 4 + k, ink)
-                rect(o + 11 - k, 4 + k, o + 12 - k, 4 + k, ink)
+            for k in range(9):
+                rect(o + 6 + k, 5 + k, o + 7 + k, 5 + k, ink)
+                rect(o + 14 - k, 5 + k, o + 15 - k, 5 + k, ink)
     img.save(dst)
 
 
