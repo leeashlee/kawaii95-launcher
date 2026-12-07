@@ -1,0 +1,80 @@
+# ✿ Kawaii 95 Launcher
+
+An Android home screen for keypad flip phones. It looks like Windows 95 crossed with a
+Nintendo DS menu, with pixel fonts, beveled windows, little pets and stickers.
+
+There are two themes, **Cozy Camp** (sage and peach) and **Retro Girly** (pink and lilac).
+Everything works from the keypad and D-pad, and touch works as well.
+
+It was built for the ALT MIVE Style Folder 2 (`AT-M140`). Any Android 10+ phone with a
+480 × 800 screen should run it the same way.
+
+## Pages
+
+`Home · Widgets · Tools · Photos · Programs`. Move between them with the D-pad on the edges,
+or by swiping.
+
+| Page | What's on it |
+|---|---|
+| **Home** | Clock window with an animated pet, a 3 × 3 grid of app tiles (keys **1–9** launch them), and a taskbar with a Start menu |
+| **Widgets** | Weather (a typed city or your own location, and it can be turned off), a step counter with a walking cat, and a radio |
+| **Tools** | Notes (a folder of text files you pick) and a control panel with flashlight, magnifier, sound mode and brightness buttons |
+| **Photos** | Photo frames that flip through your favourites, a photo folder, and theme pictures. Frames can be moved onto Widgets or Tools |
+| **Programs** | Every installed app, 9 per page, drawn with pixel icons. You can rename apps and change their icons |
+
+**Settings** (`✿ Start › Settings…`) covers the theme, wallpaper, stickers, pet, Home tiles,
+weather, units, step goal, notes folder, photos and permissions. It also has a key tester.
+
+## Privacy
+
+- No analytics, no ads, no Google Play Services.
+- The only network call is the weather, and you can turn it off in Settings.
+- Photos are read only when you pick them yourself, through Android's photo picker or a folder
+  you choose. Notes work the same way.
+
+## Building
+
+You need JDK 21 and the Android SDK (API 34).
+
+```bash
+source scripts/env.sh        # sets JAVA_HOME / ANDROID_HOME (edit the paths for your machine)
+./gradlew :app:assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Then press the Home key and pick **Kawaii 95** as the default home app. You can also do this
+later from `Start › Home app…`.
+
+The release build is signed with the debug key, so it installs over a debug build.
+Measure performance on the release build, using `scripts/measure.sh`.
+
+### The art isn't in this repo
+
+The icons, wallpapers, pets, stickers and weather icons come from purchased packs that can't be
+redistributed, so `assets/` is listed in `.gitignore`. Before building, put your own copy at the
+repo root. The `scripts/Import*.java` and `scripts/import-theme-pictures.sh` scripts rebuild it
+from the original pack folders.
+
+[ASSET-LICENSES.md](ASSET-LICENSES.md) lists every pack, its license, and which folder it
+goes in. If there is no app icon, the build uses a plain pixel-heart icon instead.
+
+The fonts are included. They are Pixelify Sans, DotGothic16 and VT323, all under the SIL Open
+Font License (see `licenses/fonts`).
+
+## Project layout
+
+```
+app/src/main/java/app/kawaii95/launcher/
+  LauncherState.kt   pages, focus and keys
+  home/  widgets/  photos/  programs/  settings/  status/  credits/
+  components/        Win95 windows, bevels, pixel images
+  theme/             the two themes (colors, fonts, art)
+design/              tokens.json, icon-map.json, HTML mockups in reference/
+scripts/             asset importers, env.sh, measure.sh
+SPEC.md              full feature spec and the measured keymap
+```
+
+## Credits
+
+Asset packs and fonts are credited in the app (`Start › Credits`) and in
+[ASSET-LICENSES.md](ASSET-LICENSES.md).
