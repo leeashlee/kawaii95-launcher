@@ -129,6 +129,34 @@ def pet_gif(name, size, dst):
                    optimize=False)
 
 
+def winbtns(t, dst):
+    """Win95 minimise / maximise / close buttons, drawn pixel by pixel at device size."""
+    W, H, GAP = 18, 16, 2
+    hexc = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+    face, ink, soft, white = hexc(t["cream"]), hexc(t["ink"]), hexc(t["bevel"]), (255, 255, 255, 255)
+    img = Image.new("RGBA", (3 * W + 2 * GAP, H), (0, 0, 0, 0))
+    def rect(x0, y0, x1, y1, c):   # inclusive
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                img.putpixel((x, y), c)
+    for i in range(3):
+        o = i * (W + GAP)
+        rect(o, 0, o + W - 1, H - 1, ink)                   # outer shadow (bottom/right)
+        rect(o, 0, o + W - 2, H - 2, white)                 # highlight (top/left)
+        rect(o + 1, 1, o + W - 2, H - 2, soft)              # inner shadow
+        rect(o + 1, 1, o + W - 3, H - 3, face)
+        if i == 0:                                          # _
+            rect(o + 5, 10, o + 11, 11, ink)
+        elif i == 1:                                        # []
+            rect(o + 4, 3, o + 12, 11, ink)
+            rect(o + 5, 5, o + 11, 10, face)
+        else:                                               # x
+            for k in range(7):
+                rect(o + 5 + k, 4 + k, o + 6 + k, 4 + k, ink)
+                rect(o + 11 - k, 4 + k, o + 12 - k, 4 + k, ink)
+    img.save(dst)
+
+
 def drawables(t, res):
     d = res + "/drawable"
     # window: 2px white edge all round, 3px bevel inside bottom/right, cream fill
@@ -198,7 +226,6 @@ def build_theme(key, dump_res, layout_xml):
 ''')
     w(res + "/values/strings.xml", f'''<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="k95_title">{t['title']}</string>
     <string name="format_date">EEE · MMM dd</string>
 </resources>
 ''')
@@ -208,6 +235,7 @@ def build_theme(key, dump_res, layout_xml):
         shutil.copy(os.path.join(REPO, "app/src/main/res/font", fn), f"{res}/font/{rn}.ttf")
     pet_gif(t["pet"], LAYOUT["pet_px"], res + "/raw/k95_pet.gif")
     drawables(t, res)
+    winbtns(t, res + "/drawable-nodpi/k95_winbtns.png")
     for n, (size_key, _, _) in ICONS.items():
         icon_png(n, key, LAYOUT[size_key], f"{res}/drawable-nodpi/{n}.png")
     m = vec_map(t)

@@ -9,7 +9,7 @@ New structure (design/reference/SubScreen.dc.html):
   ConstraintLayout#main
     ImageView#bg                      full screen, @color/black = theme frame colour
     LinearLayout (window, 10px inset, bevel)
-      LinearLayout title bar          heart icon + "hello!" ... date
+      LinearLayout title bar          heart icon + date ... _ [] x buttons
       RelativeLayout#tv_content       every OEM mode group (idle pet + clock, calls, music, ...)
       LinearLayout bottom strip       status icons left, sound/sim/battery right
 
@@ -107,7 +107,7 @@ def restyle_content(tv, t):
 
 
 def music_panel(tv, t):
-    """iPod-style now-playing: pixel album art box | app / title / artist, then elapsed, bar, remaining.
+    """iPod-style now-playing: pixel album art box | title / artist, then elapsed, bar, remaining.
 
     The OEM binds sv_music_name (47), sv_music_singer (46) and the icon row (48: music_icon + app
     name 49) and shows them together in music mode. All of them go inside 48, so they hide with it,
@@ -137,10 +137,15 @@ def music_panel(tv, t):
                    a("layout_height"): "match_parent", a("scaleType"): "fitCenter",
                    a("src"): "@drawable/ic_music"}
     box.append(icon)
+    # the text column is exactly as tall as the art box; title and artist split it, so the block
+    # lines up with the cover's top and bottom edges
     col = ET.SubElement(top, "LinearLayout", {
         a("tag"): "k95_music_text", a("orientation"): "vertical", a("layout_width"): "0dp",
-        a("layout_height"): "wrap_content", a("layout_weight"): "1", a("layout_marginStart"): px(8, t)})
-    app.attrib = {a("tag"): "binding_49", a("layout_width"): "match_parent", a("layout_height"): "wrap_content",
+        a("layout_height"): px(t["art_px"] + 4, t), a("layout_weight"): "1", a("layout_marginStart"): px(14, t)})
+    # the player's name (binding_49): the OEM only sets its text, so it can stay hidden. Kept as the
+    # column's first child: the hook takes DotGothic16 from it for the song names.
+    app.attrib = {a("tag"): "binding_49", a("visibility"): "gone",
+                  a("layout_width"): "match_parent", a("layout_height"): "wrap_content",
                   a("textSize"): px(t["music_app_px"], t), a("textColor"): "@color/text_gray",
                   a("fontFamily"): "@font/k95_dotgothic16", a("includeFontPadding"): "false",
                   a("singleLine"): "true", a("ellipsize"): "end"}
@@ -151,8 +156,8 @@ def music_panel(tv, t):
             if k.startswith(f"{{{A}}}layout_") or k in (a("paddingStart"), a("paddingEnd")):
                 del m.attrib[k]
         m.set(a("layout_width"), "match_parent")
-        m.set(a("layout_height"), "wrap_content")
-        m.set(a("layout_marginTop"), px(2, t))
+        m.set(a("layout_height"), "0dp")
+        m.set(a("layout_weight"), "1")
         m.set(f"{{{APP}}}textSize", px(t[size], t))
         m.set(f"{{{APP}}}textColor", colour)
         m.set(f"{{{APP}}}gravity", "v1")   # 1 = start (default 2 centres short names)
@@ -190,7 +195,6 @@ def date_for_title(tv, t):
     date.set(a("fontFamily"), "@font/k95_dotgothic16")
     date.set(a("includeFontPadding"), "false")
     return date
-    return tv
 
 
 def status_icon(el, t, size):
@@ -216,7 +220,7 @@ def strip_constraints(el):
     return el
 
 
-OWN_STRINGS = ("k95_title", "format_date")
+OWN_STRINGS = ("format_date",)
 
 
 def inline_strings(root, dump_res):
@@ -265,14 +269,23 @@ def build(src, dump_res, t):
     ET.SubElement(title, "ImageView", {
         a("layout_width"): px(t["heart_px"], t), a("layout_height"): px(t["heart_px"], t),
         a("layout_marginEnd"): px(5, t), a("src"): "@drawable/k95_heart", a("scaleType"): "fitCenter"})
-    ET.SubElement(title, "TextView", {
+    # mini Win95 title bar on every screen: heart icon, the date as the window title, _ [] x.
+    # The date is our own TextClock: the OEM's (binding_15) only shows in idle mode. Theirs must
+    # stay in the layout, so it sits in a container that is always hidden.
+    ET.SubElement(title, "TextClock", {
         a("layout_width"): "wrap_content", a("layout_height"): "wrap_content",
-        a("text"): "@string/k95_title", a("textColor"): "@color/text_white",
-        a("textSize"): px(t["title_px"], t), a("fontFamily"): "@font/k95_pixelify",
-        a("textStyle"): "bold", a("includeFontPadding"): "false"})
+        a("format12Hour"): "@string/format_date", a("format24Hour"): "@string/format_date",
+        a("textColor"): "@color/text_white", a("textSize"): px(t["date_px"], t),
+        a("fontFamily"): "@font/k95_dotgothic16", a("includeFontPadding"): "false",
+        a("singleLine"): "true"})
     ET.SubElement(title, "View", {a("layout_width"): "0dp", a("layout_height"): "1dp",
                                   a("layout_weight"): "1"})
-    title.append(date_for_title(tv, t))
+    ET.SubElement(title, "ImageView", {
+        a("layout_width"): "wrap_content", a("layout_height"): "wrap_content",
+        a("src"): "@drawable/k95_winbtns", a("scaleType"): "center"})
+    hidden = ET.SubElement(title, "FrameLayout", {a("layout_width"): "0dp", a("layout_height"): "0dp",
+                                                  a("visibility"): "gone"})
+    hidden.append(date_for_title(tv, t))
 
     for k in list(tv.attrib):
         if k.startswith(f"{{{APP}}}layout_constraint") or k in (a("layout_marginTop"), a("layout_marginBottom")):
