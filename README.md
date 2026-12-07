@@ -37,7 +37,7 @@ packs and is not part of this repo (see below).
 ## Pages
 
 `Home · Widgets · Tools · Photos · Programs`. Move between them with the D-pad on the edges,
-or by swiping.
+or by swiping. The pages go round in a ring, so Programs is one press left of Home.
 
 | Page | What's on it |
 |---|---|
