@@ -10,3 +10,10 @@ local.properties
 .idea/
 .DS_Store
 .kotlin/
+
+# Outer-screen Magisk module: build output, signing key, OEM-derived files
+subdisplay/out/
+subdisplay/work/
+subdisplay/*.jks
+subdisplay/target/
+subdisplay/__pycache__/

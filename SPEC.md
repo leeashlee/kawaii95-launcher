@@ -256,6 +256,13 @@ Consequences for M1:
   `com.hnlens.magnifying` (Zoom toggle), and `md.obsidian` is installed.
 
 ## Out of scope (for now)
-- The outer screen (it belongs to the system app `com.hnlens.app.subdisplay`; changing
-  it needs root plus a resource overlay later).
-- Anything that needs root.
+- Anything in the launcher itself that needs root.
+
+## Outer screen (Magisk module, `subdisplay/`)
+The outer screen belongs to the system app `com.hnlens.app.subdisplay` (Aux Screen), drawn on a
+**virtual display** (id 2, 284×240, 220 dpi). A rooted phone gets the design through a Magisk
+module with two resource overlays (Cozy Camp / Retro Girly) that replace the app's whole
+`activity_main` layout; the OEM code still does all the behaviour. Build, install and the
+linking rules: `subdisplay/README.md`. Verified on the phone 2026-12-07: idle (clock 86 px +
+pet) and charging in both themes, theme switch via Magisk's Action button, theme re-applied
+after reboot. Not yet seen: call, missed call, SMS, music, radio, alarm/timer screens.
