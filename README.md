@@ -29,7 +29,10 @@ It was built for the ALT MIVE Style Folder 2 (`AT-M140`). Any Android 10+ phone 
   <img src="docs/screenshots/girly-programs.png" width="200" alt="Retro Girly: Programs page">
 </p>
 
-<p><img src="docs/screenshots/camp-start.png" width="200" alt="The Start menu with Settings, theme switch, Credits and Home app"></p>
+<p>
+  <img src="docs/screenshots/camp-start.png" width="200" alt="The Start menu with Settings, theme switch, Credits and Home app">
+  <img src="docs/screenshots/camp-lock.png" width="200" alt="The lock screen skin: lock.exe clock with the pet, inbox, and the welcome log-on box">
+</p>
 
 Screenshots are from the phone itself (480 × 800). The art in them comes from the purchased
 packs and is not part of this repo (see below).
