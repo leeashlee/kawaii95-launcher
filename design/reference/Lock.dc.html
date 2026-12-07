@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lock screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=VT323&amp;family=DotGothic16&amp;family=Pixelify+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 480px; height: 800px; box-sizing: border-box; position: relative; background-color: {{ground}}; background-image: {{bgImage}}; background-size: {{bgSize}}; background-position: center; font-family: 'DotGothic16', monospace; color: {{ink}}; display: flex; flex-direction: column; gap: 14px">
+<div style="height: 28px; box-sizing: border-box; background: {{ground}}; border-bottom: 2px solid {{ink}}; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 15px">
+<span>♥ kawaii95</span>
+<span style="font-family: 'VT323', monospace; font-size: 20px; font-weight: 400">LTE ▮ 100%</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; flex-grow: 1">
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="♥ lock.exe" bg="{{bar1}}" theme="{{theme}}" show-buttons="{{ true }}" hint-size="100%,34px"></dc-import>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 18px 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-family: 'VT323', monospace; font-size: 112px; line-height: 0.8">16:54</span>
+<span style="font-size: 18px">Mon · Dec 07</span>
+</div>
+<div style="width: 104px; height: 104px; background: {{sky}}; border: 2px solid {{ink}}; display: flex; align-items: flex-end; justify-content: center"><img src="{{petUrl}}" alt="Pixel pet" style="width: 96px; height: 96px; image-rendering: pixelated"></div>
+</div>
+</section>
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="✉ inbox" bg="{{bar2}}" theme="{{theme}}" show-buttons="{{ false }}" hint-size="100%,34px"></dc-import>
+<div style="padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: {{ground}}; border: 2px solid {{bevel}}">
+<img src="{{n.icon}}" alt="" style="width: 32px; height: 32px; image-rendering: pixelated">
+<span style="font-size: 15px; flex-grow: 1">{{n.app}}</span>
+<span style="font-family: 'VT323', monospace; font-size: 22px">{{n.count}}</span>
+</div>
+</sc-for>
+<span style="font-size: 12px">message text stays hidden until unlocked</span>
+</div>
+</section>
+<div aria-hidden="true" style="flex-grow: 1"></div>
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="✿ welcome to kawaii95" bg="{{bar3}}" theme="{{theme}}" show-buttons="{{ false }}" hint-size="100%,34px"></dc-import>
+<div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px 14px">
+<svg aria-hidden="true" width="48" height="48" viewBox="0 0 12 12" shape-rendering="crispEdges" fill="{{ink}}"><rect x="2" y="2" width="4" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="3" y="4" width="2" height="1"/><rect x="6" y="4" width="6" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="11" y="5" width="1" height="1"/><rect x="2" y="6" width="4" height="1"/><rect x="9" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/></svg>
+<div style="display: flex; flex-direction: column; gap: 8px; flex-grow: 1">
+<span style="font-size: 14px; line-height: 1.4">Press OK to log on.<br>Your PIN is asked next.</span>
+<dc-import name="BevelButton" label="OK · unlock" variant="{{okVariant}}" theme="{{theme}}" hint-size="140px,36px"></dc-import>
+</div>
+</div>
+</section>
+<div style="display: flex; justify-content: space-between; align-items: flex-end">
+<button aria-label="Flashlight" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 84px; min-height: 76px; font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 14px; color: {{ink}}; background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; cursor: pointer"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 12 12" shape-rendering="crispEdges" fill="{{ink}}"><rect x="2" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="8" y="0" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="1" y="3" width="9" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="9" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="8" y="5" width="1" height="1"/><rect x="3" y="6" width="5" height="1"/><rect x="3" y="7" width="1" height="1"/><rect x="5" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/><rect x="3" y="8" width="5" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="7" y="9" width="1" height="1"/><rect x="3" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/><rect x="3" y="11" width="5" height="1"/></svg><span>Flash</span></button>
+<span style="font-size: 13px; text-align: center; padding-bottom: 6px">hold 0 · flash<br>camera key · camera</span>
+<button aria-label="Camera" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 84px; min-height: 76px; font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 14px; color: {{ink}}; background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; cursor: pointer"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 12 12" shape-rendering="crispEdges" fill="{{ink}}"><rect x="4" y="1" width="4" height="1"/><rect x="1" y="2" width="10" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="4" y="4" width="4" height="1"/><rect x="10" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="3" y="5" width="1" height="1"/><rect x="8" y="5" width="1" height="1"/><rect x="10" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="8" y="6" width="1" height="1"/><rect x="10" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="4" y="7" width="4" height="1"/><rect x="10" y="7" width="1" height="1"/><rect x="1" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="1" y="9" width="10" height="1"/></svg><span>Camera</span></button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"wallpaper":{"editor":"boolean","default":true},"pet":{"editor":"enum","options":["cat","cat1","cat2","cat3","dog","dog1","dog2","dog3","dog4","dog5"],"default":"cat1"},"$preview":{"width":480,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const THEMES = {
+      camp: { ink: '#4A3426', ground: '#FBF5E8', dots: '#E6D9BE', bevel: '#C9B596', bar1: '#B9CC92', bar2: '#F2A88E', bar3: '#F2D27A', sky: '#A9C1DE', wall: '/_blob/32620c07e3d4ff9c62b654adaa48f7c2', ok: 'sage', msg: '/_blob/c9b9f8bb335304e6549fd37a745feb14', chat: '/_blob/07babaefa429ede0969c0e0a80e37410' },
+      girly: { ink: '#5B3A7A', ground: '#FFF3F8', dots: '#F5D3E4', bevel: '#D9B8E6', bar1: '#F7A8C8', bar2: '#C9B3F5', bar3: '#FFD6E7', sky: '#CDE3FA', wall: '/_blob/d9399f5b1f1f057718233c905cfb52f3', ok: 'pink', msg: '/_blob/915010e567ac3d3b272043c1d7e864d8', chat: '/_blob/3a453daeaa6109885b88703ba953b7b9' }
+    };
+    const theme = this.props.theme ?? 'camp';
+    const T = THEMES[theme] || THEMES.camp;
+    const useWall = this.props.wallpaper ?? true;
+    const pets = {"cat": "/_blob/4ac5ab7376a319ec2da1a77260e238e9", "cat1": "/_blob/6a62d48b687b09f72d314758cac30f82", "cat2": "/_blob/1316da338d9efd1ef16f4101450f2be8", "cat3": "/_blob/ab6a989d63da7591adf842f3c317abdf", "dog": "/_blob/4284b54ffcd881ff075027dd5e4ef729", "dog1": "/_blob/9cf1fc96dfb5b1e8728f8c4b2953da11", "dog2": "/_blob/6cff614db028c2923a1d869478c3df06", "dog3": "/_blob/385565c5d4fb41a90a77894429e3f174", "dog4": "/_blob/2d5e36d9800b4a601aea8b0f12186e55", "dog5": "/_blob/9e48d3a577b7f32f0c711a9282fa15d7"};
+    return {
+      theme, ink: T.ink, ground: T.ground, bevel: T.bevel, bar1: T.bar1, bar2: T.bar2, bar3: T.bar3, sky: T.sky,
+      okVariant: T.ok,
+      bgImage: useWall ? 'url(' + T.wall + ')' : 'radial-gradient(' + T.dots + ' 1.5px, transparent 1.5px)',
+      bgSize: useWall ? 'cover' : '16px 16px',
+      petUrl: pets[this.props.pet ?? 'cat1'] || pets.cat1,
+      notes: [
+        { app: 'Messages', count: '2', icon: T.msg },
+        { app: 'Signal', count: '1', icon: T.chat }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

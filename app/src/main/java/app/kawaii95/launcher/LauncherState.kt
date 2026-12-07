@@ -148,7 +148,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     val wallpaperOn get() = settings.wallpaper
     /** The current theme's chosen wallpaper. */
     val wallpaperPath: String
-        get() = (if (theme == K95Themes.Girly) settings.wallpaperGirly else settings.wallpaperCamp).ifEmpty { theme.wallpaper }
+        get() = settings.wallpaperOf(theme)
 
     fun setWallpaper(path: String?) {
         if (path == null) { settings.wallpaper = false; return }
@@ -177,6 +177,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     fun updateApps(list: List<AppEntry>) {
         apps = list
+        app.kawaii95.launcher.lock.AppListCache.apps = list
         // After a rename the list re-sorts: keep focus on the app being edited.
         editor?.let { ed ->
             val i = list.indexOfFirst { it.component == ed.app.component }

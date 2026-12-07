@@ -85,8 +85,9 @@ private fun Deco(index: Int, sizePx: Int, modifier: Modifier) {
     PixelAssetImage(path, sizePx, sizePx, modifier.size(sizePx.px))
 }
 
+/** The clock + pet window; the lock screen shows it too, as ♥ lock.exe. */
 @Composable
-private fun ClockWindow(pet: String) {
+internal fun ClockWindow(pet: String, title: String = "♥ clock.exe") {
     val t = LocalK95.current
     val context = LocalContext.current
     val now by produceState(System.currentTimeMillis()) {
@@ -100,7 +101,7 @@ private fun ClockWindow(pet: String) {
     }
     val dateFmt = remember { SimpleDateFormat("EEE · MMM dd", Locale.US) }
 
-    Win95Window("♥ clock.exe", t.bar1, showButtons = true) {
+    Win95Window(title, t.bar1, showButtons = true) {
         Row(
             Modifier
                 .fillMaxWidth()

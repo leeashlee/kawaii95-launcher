@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import app.kawaii95.launcher.theme.K95Colors
+import app.kawaii95.launcher.theme.K95Themes
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -21,6 +23,13 @@ class Settings(context: Context) {
     var wallpaperGirly by string("wallpaper_girly", "")
     var decorations by bool("decorations", true)
     var pet by string("pet", "cat1")
+
+    /** The themed skin over Android's lock (see lock/LockWatcher). */
+    var lockScreen by bool(app.kawaii95.launcher.lock.LockWatcher.KEY_ENABLED, false)
+
+    /** A theme's chosen wallpaper (asset path), whether or not wallpapers are on. */
+    fun wallpaperOf(theme: K95Colors): String =
+        (if (theme == K95Themes.Girly) wallpaperGirly else wallpaperCamp).ifEmpty { theme.wallpaper }
 
     /** Weather: off while the city is empty (no network calls at all). */
     var weatherCity by string("weather_city", "")

@@ -165,6 +165,39 @@
   (Camp: fox + carrot, frog folder + bee folder; Girly: clouds folder + bear folder, sakura folder +
   roses folder). Set in `theme/K95Theme.kt`; all 24 stickers of the pack are in `assets/deco`.
 
+## Lock screen (M7): see `design/reference/Lock.dc.html`
+**Don't replace Android's secure keyguard.** Draw a themed "skin" *over* it, so the PIN
+and encryption stay Android's job. Built in the launcher app (`lock/`), off by default:
+Settings › **Lock screen**.
+- `LockActivity` (`showWhenLocked`, own task, `singleInstance`) is started by `LockWatcher` on
+  **`SCREEN_OFF`**, so it is already up when the lid opens (the lid only arrives as SCREEN_OFF/ON,
+  see Keymap). `SCREEN_ON` starts it too if it is missing and Android is locked. Not
+  `setTurnScreenOn`: that would wake the screen we were just told went off.
+- Android 10+ blocks starting a screen from the background, so this needs **"Display over other
+  apps"** (`SYSTEM_ALERT_WINDOW`). Turning the setting on opens that system page.
+- The receiver is registered in `K95App` (the whole process). Notification access (below) keeps
+  the process bound and restarts it after it is killed or updated (measured: it came back on its own
+  after `adb install -r`).
+- Never over a call: skipped while `AudioManager.mode` is in-call/ringtone (the proximity sensor
+  turns the screen off during calls).
+- **OK · unlock** calls `requestDismissKeyguard()`: Android's own PIN pad comes next, and the skin
+  closes when it succeeds. **Any digit or `*` opens Android's PIN pad directly** and takes the key
+  (measured), so you can just type the PIN. The skin then closes on `USER_PRESENT` (only when a PIN
+  is set; with "Screen lock: None" that broadcast comes on every screen-on).
+  It also closes when it gets focus back with Android unlocked (the PIN pad just closed); that
+  is what fires first on the AT-M140. (`addKeyguardLockedStateListener` needs a system-only
+  permission: crashes.) Closing slides the skin up and away over Home (`res/anim/lock_exit.xml`, 240 ms).
+- Layout: our status strip (`♥ kawaii95`); `♥ lock.exe` (the Home clock window with the pet);
+  `✉ inbox` with **per-app counts only, never message text** (`LockInbox`, a notification
+  listener that only counts clearable, non-ongoing notifications per app, no group summaries; up
+  to 3 rows, then "+ N more apps"); the "welcome to kawaii95" log-on box; Flash and Camera squares.
+- Keys: OK activates the focused button (OK · unlock by default), ◀ ▶ move between Flash, OK and
+  Camera. **Hold `#` = flashlight** (not hold 0 as in the mockup: digits go to the PIN pad).
+  Back and short `#` do nothing. The physical Camera key is still the OEM's.
+- Camera square: with a PIN, the camera's locked mode (`STILL_IMAGE_CAMERA_SECURE`); without,
+  unlock first.
+- Settings › Permissions has **Lock screen** (draw over apps) and **Lock inbox** (Notification access).
+
 ## Settings (reached from `✿ Start`)
 Start menu: **1 Settings…, 2 Theme: <name>** (quick switch), **3 Credits, 4 Home app…**.
 **Credits** (`♥ credits.txt`): every asset pack and font with its creator and terms, from

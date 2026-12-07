@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,6 +20,7 @@ import app.kawaii95.launcher.LauncherState
 import app.kawaii95.launcher.REQ_LOCATION
 import app.kawaii95.launcher.REQ_STEPS
 import app.kawaii95.launcher.home.DefaultHomeTiles
+import app.kawaii95.launcher.lock.LockInbox
 import app.kawaii95.launcher.photos.PHOTO_COLUMNS
 import app.kawaii95.launcher.programs.AppEntry
 import kotlinx.coroutines.CoroutineScope
@@ -48,11 +50,11 @@ class SettingsPanel(
     enum class Source { Off, City, Here }
 
     enum class Row {
-        Theme, Wallpaper, Stickers, Pet, HomeTiles, WeatherCity, Units, StepGoal,
+        Theme, Wallpaper, Stickers, Pet, HomeTiles, LockScreen, WeatherCity, Units, StepGoal,
         NotesFolder, Photos, Permissions, KeyTester, HomeApp, Credits,
     }
 
-    enum class Perm { Steps, Location, Brightness, Silent }
+    enum class Perm { Steps, Location, Brightness, Silent, LockScreen, Inbox }
 
     private val s get() = state.settings
 
@@ -145,6 +147,11 @@ class SettingsPanel(
             s.weatherHere -> "my location"
             else -> s.weatherCity.ifEmpty { "off" }
         }
+        Row.LockScreen -> when {
+            !s.lockScreen -> "off"
+            granted(Perm.LockScreen) -> "on"
+            else -> "needs permission"
+        }
         Row.Units -> if (s.fahrenheit) "°F" else "°C"
         Row.StepGoal -> "${s.stepGoal}"
         Row.NotesFolder -> s.notesName.ifEmpty { "none" }
@@ -159,6 +166,7 @@ class SettingsPanel(
         Row.Stickers -> "Stickers"
         Row.Pet -> "Pet…"
         Row.HomeTiles -> "Home tiles…"
+        Row.LockScreen -> "Lock screen"
         Row.WeatherCity -> "Weather…"
         Row.Units -> "Units"
         Row.StepGoal -> "Step goal"
@@ -180,6 +188,8 @@ class SettingsPanel(
         Perm.Location -> "Location"
         Perm.Brightness -> "Brightness"
         Perm.Silent -> "Silent mode"
+        Perm.LockScreen -> "Lock screen"
+        Perm.Inbox -> "Lock inbox"
     }
 
     fun granted(p: Perm): Boolean {
@@ -189,6 +199,8 @@ class SettingsPanel(
             Perm.Location -> state.weather.locationAllowed
             Perm.Brightness -> SystemSettings.System.canWrite(context)
             Perm.Silent -> context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+            Perm.LockScreen -> SystemSettings.canDrawOverlays(context)
+            Perm.Inbox -> LockInbox.allowed(context)
         }
     }
 
@@ -211,6 +223,14 @@ class SettingsPanel(
             Row.Stickers -> s.decorations = !s.decorations
             Row.Pet -> { petFocus = pets.indexOf(s.pet).coerceAtLeast(0); mode = Mode.Pets }
             Row.HomeTiles -> { tileSlot = 0; mode = Mode.Tiles }
+            Row.LockScreen -> {
+                s.lockScreen = !s.lockScreen
+                // It can't start without "Display over other apps": go straight to that page.
+                if (s.lockScreen && !granted(Perm.LockScreen)) {
+                    Toast.makeText(context, "Allow \"Display over other apps\" for the lock screen", Toast.LENGTH_LONG).show()
+                    openPerm(Perm.LockScreen)
+                }
+            }
             Row.WeatherCity -> {
                 sourceFocus = when {
                     s.weatherHere -> Source.Here.ordinal
@@ -357,12 +377,22 @@ class SettingsPanel(
             }
             Perm.Brightness -> Intent(SystemSettings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
             Perm.Silent -> Intent(SystemSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            Perm.LockScreen -> Intent(SystemSettings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
+            Perm.Inbox -> Intent(SystemSettings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                SystemSettings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                ComponentName(context, LockInbox::class.java).flattenToString(),
+            )
         }
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "Can't open that settings page", Toast.LENGTH_SHORT).show()
+        // Some phones lack the per-app notification access page: fall back to the full list.
+        val fallback = if (p == Perm.Inbox) Intent(SystemSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS) else null
+        for (i in listOfNotNull(intent, fallback)) {
+            try {
+                context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (_: ActivityNotFoundException) {
+            }
         }
+        Toast.makeText(context, "Can't open that settings page", Toast.LENGTH_SHORT).show()
     }
 
     private var askedSteps = false
@@ -480,7 +510,10 @@ class SettingsPanel(
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_UP -> if (down) permFocus = (permFocus - 1 + n) % n
                     KeyEvent.KEYCODE_DPAD_DOWN -> if (down) permFocus = (permFocus + 1) % n
-                    in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_4 -> if (release) openPerm(Perm.entries[code - KeyEvent.KEYCODE_1])
+                    in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                        val i = code - KeyEvent.KEYCODE_1
+                        if (release && i < n) openPerm(Perm.entries[i])
+                    }
                     else -> if (ok && release) openPerm(Perm.entries[permFocus])
                 }
             }

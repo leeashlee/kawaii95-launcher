@@ -351,6 +351,8 @@ private fun ColumnScope.PermissionsPane(panel: SettingsPanel) {
             Hint("Location: weather for where you are (optional).")
             Hint("Brightness: the control panel's Lite button.")
             Hint("Silent mode: lets the Sound button go silent (Do Not Disturb access).")
+            Hint("Lock screen: \"Display over other apps\", so the lock skin can start.")
+            Hint("Lock inbox: Notification access, for per-app counts only (never the text).")
         }
     }
     Hint("OK opens the system page · Back")

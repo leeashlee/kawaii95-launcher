@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Kawaii 95</string>
+    <string name="lock_inbox_label">Kawaii 95 lock screen inbox (counts only)</string>
 </resources>

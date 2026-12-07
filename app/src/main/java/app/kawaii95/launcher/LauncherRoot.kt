@@ -139,7 +139,7 @@ private fun PageFrame(state: LauncherState) {
 }
 
 @Composable
-private fun Background(wallpaper: String?, modifier: Modifier) {
+internal fun Background(wallpaper: String?, modifier: Modifier) {
     val t = LocalK95.current
     if (wallpaper != null) {
         CoverAssetImage(wallpaper, modifier)
