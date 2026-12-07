@@ -147,6 +147,22 @@ def drawables(t, res):
   <item android:height="{px(2)}" android:gravity="top|fill_horizontal"><shape><solid android:color="{t['bevel']}"/></shape></item>
 </layer-list>
 ''')
+    w(d + "/k95_artbox.xml", f'''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item><shape><solid android:color="{t['ink']}"/></shape></item>
+  <item android:left="{px(2)}" android:top="{px(2)}" android:right="{px(2)}" android:bottom="{px(2)}"><shape><solid android:color="{t['petbox']}"/></shape></item>
+</layer-list>
+''')
+    # song progress: inked track, cream inside, filled with the title-bar colour
+    w(d + "/k95_progress.xml", f'''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:id="@android:id/background"><layer-list>
+    <item><shape><solid android:color="{t['ink']}"/></shape></item>
+    <item android:left="{px(2)}" android:top="{px(2)}" android:right="{px(2)}" android:bottom="{px(2)}"><shape><solid android:color="{t['cream']}"/></shape></item>
+  </layer-list></item>
+  <item android:id="@android:id/progress" android:left="{px(2)}" android:top="{px(2)}" android:right="{px(2)}" android:bottom="{px(2)}">
+    <clip><shape><solid android:color="{t['bar']}"/></shape></clip>
+  </item>
+</layer-list>
+''')
     b, p = LAYOUT["petbox_px"], LAYOUT["pet_px"]
     inset = (b - p) // 2
     w(d + "/k95_petbox.xml", f'''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
@@ -226,6 +242,53 @@ def build_theme(key, dump_res, layout_xml):
     return apk
 
 
+HOOK_PKG = "com.kawaii95.subdisplay.hook"
+
+
+def build_hook():
+    """LSPosed module (hook/): song time, progress bar, pixel album art, pixel font on song names.
+
+    Plain javac + d8 against android.jar and our compile-only stubs of the Xposed API 82, so no
+    Gradle and no download; LSPosed supplies the real API classes at runtime.
+    """
+    src = os.path.join(HERE, "hook"); wd = os.path.join(WORK, "hook"); shutil.rmtree(wd, ignore_errors=True)
+    java = lambda d: [os.path.join(r, f) for r, _, fs in os.walk(d) for f in fs if f.endswith(".java")]
+    run(["javac", "-source", "8", "-target", "8", "-nowarn", "-Xlint:-options", "-cp", ANDROID_JAR,
+         "-d", wd + "/stubs", *java(src + "/stubs")])
+    run(["jar", "cf", wd + "/stubs.jar", "-C", wd + "/stubs", "."])
+    run(["javac", "-source", "8", "-target", "8", "-Xlint:-options", "-cp", f"{ANDROID_JAR}:{wd}/stubs.jar",
+         "-d", wd + "/classes", *java(src + "/src")])
+    classes = [os.path.join(r, f) for r, _, fs in os.walk(wd + "/classes") for f in fs]
+    os.makedirs(wd + "/dex")
+    run([os.path.join(BT, "d8"), "--release", "--min-api", "33", "--lib", ANDROID_JAR,
+         "--classpath", wd + "/stubs.jar", "--output", wd + "/dex", *classes])
+    w(wd + "/AndroidManifest.xml", f'''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{HOOK_PKG}"
+    android:versionCode="1" android:versionName="1.0">
+    <application android:label="Kawaii95 outer screen music">
+        <meta-data android:name="xposedmodule" android:value="true"/>
+        <meta-data android:name="xposeddescription"
+            android:value="Song time, progress bar and pixel album art on the outer screen; pixel font for song names"/>
+        <meta-data android:name="xposedminversion" android:value="82"/>
+        <meta-data android:name="xposedscope" android:resource="@array/xposed_scope"/>
+    </application>
+</manifest>
+''')
+    w(wd + f"/res/values/arrays.xml", f'''<?xml version="1.0" encoding="utf-8"?>
+<resources><string-array name="xposed_scope"><item>{TARGET}</item></string-array></resources>
+''')
+    run([AAPT2, "compile", "--dir", wd + "/res", "-o", wd + "/res.zip"])
+    run([AAPT2, "link", "-I", ANDROID_JAR, "--manifest", wd + "/AndroidManifest.xml", "-o", wd + "/unsigned.apk",
+         "--min-sdk-version", "33", "--target-sdk-version", "34", wd + "/res.zip"])
+    with zipfile.ZipFile(wd + "/unsigned.apk", "a", zipfile.ZIP_DEFLATED) as zf:
+        zf.write(wd + "/dex/classes.dex", "classes.dex")
+        zf.writestr("assets/xposed_init", "com.kawaii95.subdisplay.hook.Hook\n")
+    run([ZIPALIGN, "-f", "-p", "4", wd + "/unsigned.apk", wd + "/aligned.apk"])
+    apk = os.path.join(OUT, "Kawaii95SubHook.apk")
+    run([APKSIGNER, "sign", "--ks", KEY, "--ks-pass", "pass:kawaii95", "--out", apk, wd + "/aligned.apk"])
+    return apk
+
+
 def make_module():
     z = os.path.join(OUT, "kawaii95-subdisplay-magisk.zip")
     if os.path.exists(z):
@@ -240,6 +303,8 @@ def make_module():
                 zf.write(p, os.path.relpath(p, mod))
         for k in THEMES:
             zf.write(os.path.join(OUT, f"Kawaii95Sub_{k}.apk"), f"system/product/overlay/Kawaii95Sub_{k}.apk")
+        # inert unless LSPosed is installed and the module is enabled for the outer-screen app
+        zf.write(os.path.join(OUT, "Kawaii95SubHook.apk"), "system/product/app/Kawaii95SubHook/Kawaii95SubHook.apk")
     print("module", z)
 
 
@@ -258,6 +323,7 @@ def main():
     print(f"layout: {n} bound views kept")
     for k in THEMES:
         print("built", build_theme(k, res, xml))
+    print("built", build_hook())
     make_module()
 
 

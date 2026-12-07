@@ -11,14 +11,17 @@ What each overlay replaces:
 - **Every OEM mode screen** (incoming call, missed calls, SMS, music, radio, alarm, timer, steps,
   charging): kept, restyled with the theme colours and the pixel fonts (numbers bigger, labels smaller, so a
   count reads before its label).
+- **Music, iPod style**: an art box with the player's icon, then the app name, title and artist. The
+  time row (`1:23 [=====   ] -2:10`) stays hidden unless the hook below is on.
 - **App and status icons**: replaced with icon-pack pictures. Camp uses Cozy Bakery and PIXEL
   ICONS; girly uses Retro Girly at its native 16/24/32 px sizes. The battery, SIM and sound glyphs
   stay the OEM's vectors, recoloured.
 
 All behaviour stays the OEM app's own code. The overlay changes resources only.
 
-What it can't change: caller, song and sender names. They use the OEM's `SimpleMarqueeView`,
-which always draws with the system font. Also, idle mode has no unread *count* or battery
+What the overlay alone can't change: caller, song and sender names. They use the OEM's
+`SimpleMarqueeView`, which always draws with the system font. Song position and length: the OEM
+app never reads them. The optional hook fixes both. Also, idle mode has no unread *count* or battery
 *percentage* to show, so the bottom strip shows the OEM's unread-mail and battery icons.
 
 ## Build
@@ -45,6 +48,28 @@ stripped from the OEM table become our own `k95_h7f......` ids (the code never l
 with its class. Overlays only take effect when preinstalled, so testing = module install + reboot.
 
 Keep `subdisplay/k95-overlay.jks` (git-ignored) so rebuilt overlays keep the same signature.
+
+## Optional hook: song time, album art, pixel font (`hook/`)
+A small LSPosed module, `com.kawaii95.subdisplay.hook`, which the Magisk zip installs as a system app.
+It does nothing until LSPosed enables it. Inside the outer-screen app it:
+- follows the media session the OEM code already reads, and fills the time row and progress bar
+  once a second while a song plays;
+- swaps the player icon for the song's album art, cut to 32 px and doubled so it looks like pixel art;
+- gives every `SimpleMarqueeView` (song, caller and sender names) the overlay's DotGothic16.
+
+It hooks by type, not by the OEM's obfuscated names, and wraps every hook, so if an OEM update
+changes things it logs `k95:` in the LSPosed log and leaves the screen stock.
+`build.py` compiles it with javac + d8 against `hook/stubs/` (compile-only copies of the Xposed API
+82 signatures), so it needs no Gradle and no download.
+
+Setup, once:
+1. Magisk → Settings → turn on **Zygisk** → reboot.
+2. Install LSPosed (the Zygisk build) as a Magisk module → reboot.
+3. LSPosed → Modules → **Kawaii95 outer screen music** → enable it, tick *outer screen app*
+   (`com.hnlens.app.subdisplay`, listed as "Aux Screen"), Apply. Then reboot, or restart the app:
+   it is persistent, so `am force-stop` leaves it running; kill it instead:
+   `adb shell "su -c 'kill \$(pidof com.hnlens.app.subdisplay)'"`. A song that was already playing
+   shows up once you pause and resume it.
 
 ## Install
 ```
