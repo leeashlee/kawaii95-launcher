@@ -18,7 +18,7 @@ THEMES = {
 # down, so a count reads first and its label second. clock_pull pulls the clock's line up under
 # the pet box (VT323 leaves ~1/4 em empty above the digits).
 LAYOUT = dict(dp_px=1.375, title_h=32, title_px=20, heart_px=26, strip_h=26, status_icon=22,
-              battery_icon=22, mode_icon=24, clock_px=64, clock_pull=6, clock_top=6, date_px=20,
+              battery_icon=22, mode_icon=24, clock_px=64, clock_pull=6, clock_top=6, date_px=16,
               num_scale=1.2, label_scale=0.5, marquee_scale=0.8, pet_px=96, petbox_px=100,
               # music (iPod-style): art_px = 2x the hook's 32 px pixelated cover, so blocks stay square
               art_px=64, music_app_px=14, music_title_px=24, music_artist_px=18, time_px=22, bar_h=10)
