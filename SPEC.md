@@ -12,8 +12,8 @@
 - **Tiles** show the key number top-left (VT323), the icon centered and the label
   below. *Selected/focused* tiles get the selection fill plus a dotted ring.
 - A **taskbar** is always pinned to the bottom edge, on every page, even when the content is shorter. Layout: `✿ Start` button | page dots | `back` `next`.
-  Each button only shows when there is a launcher page on that side (Home: `next`; Programs: `back`;
-  a page in the middle gets both). They move between launcher pages, not Programs' app pages.
+  Both buttons always show, because the pages form a ring (Home: `back` goes to Programs). They move
+  between launcher pages, not Programs' app pages.
   The phone's Back key steps back one page the same way.
 - A **status strip** replaces the system status bar while the launcher is in front (the
   system bar is hidden; a swipe from the top edge still shows it). Left: page label. Right: a
@@ -29,6 +29,9 @@
 - **Pages,** switched with D-pad left/right on the edges (or swipe):
   `Dial · Home (default) · Widgets · Tools · Photos · Programs`
   Pages that aren't built yet are skipped: right now it is Home · Widgets · Tools · Photos · Programs.
+  **The pages form a ring** (owner's request, 2026-12-07: apps must be one press from Home): left
+  on Home goes to Programs (its first app page), right on Programs' last app page goes back to Home,
+  and the slide goes the short way round. Swipes and the taskbar wrap the same way.
   The widgets fill two pages (Widgets and Tools), because they don't fit one screen at full size.
   The taskbar shows one pixel dot per page that exists (filled = current).
 - Edges keep the row: D-pad right on Home's right column lands on the window in that row of the
@@ -37,8 +40,8 @@
   Flipping Programs' app pages slides the same way.
 - Keys **1–9** activate the matching tile/slot on pages that have a 3×3 grid.
 - D-pad up/down/left/right moves focus. **OK** activates.
-- **Back** closes the open window or menu; otherwise it goes one page back toward Home (Programs'
-  app pages one at a time, then Tools, Widgets, Home). The Home key always jumps straight to Home.
+- **Back** closes the open window or menu; otherwise it goes one page back toward Home (Photos,
+  Tools, Widgets, Home; Programs is next to Home, so from any app page it goes straight Home). The Home key always jumps straight to Home.
   Long-press Back does nothing (never exits the launcher).
 - `#` and `*` are free for actions (see Dial). Confirm them with the M0 key tester.
 
@@ -138,7 +141,9 @@
   launchers' home screens and Kawaii 95 itself are left out. The list refreshes on its own when
   apps are installed or removed (`LauncherApps.Callback`).
 - Keys: 1–9 open the app in that slot, OK opens the focused one. D-pad left/right on the edges
-  flips the app page; left on the first app page goes back to Photos. Swipes do the same.
+  flips the app page; left on the first app page goes back to Photos, right on the last one wraps
+  round to Home. Swipes do the same. Left on Home's left column lands here (first app page, right
+  column, same row).
 - **Icons and names, first match wins:**
   1. The user's own choice (properties window, below), saved on the phone.
   2. `design/icon-map.json` (by `activity`, then package, then label; an entry with

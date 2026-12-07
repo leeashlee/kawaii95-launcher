@@ -100,7 +100,15 @@ private fun PageFrame(state: LauncherState) {
                         ) { _, amount -> dx += amount }
                     },
                 transitionSpec = {
-                    val dir = if (targetState.pos > initialState.pos) 1 else -1
+                    // The pages form a ring: Home sits to the right of Programs.
+                    val from = initialState.page
+                    val to = targetState.page
+                    val dir = when {
+                        from == Page.Programs && to == Page.Home -> 1
+                        from == Page.Home && to == Page.Programs -> -1
+                        targetState.pos > initialState.pos -> 1
+                        else -> -1
+                    }
                     // Travel one content width plus the screen margin, so a page leaves exactly at the edge.
                     val travel = { w: Int -> w + K95Size.SCREEN_PADDING }
                     val ease = tween<IntOffset>(SLIDE_MS, easing = FastOutSlowInEasing)
@@ -128,8 +136,8 @@ private fun PageFrame(state: LauncherState) {
                     pageIndex = state.page.ordinal,
                     startFocused = state.startOpen,
                     onStart = { if (state.startOpen) state.closeStart() else state.openStart() },
-                    onBack = if (state.hasPrevPage) state::prevPage else null,
-                    onNext = if (state.hasNextPage) state::nextPage else null,
+                    onBack = state::prevPage,
+                    onNext = state::nextPage,
                     modifier = Modifier.cached(),
                 )
                 TaskbarDeco(state)

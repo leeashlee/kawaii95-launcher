@@ -253,21 +253,26 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         editor = AppEditor(app, context, catalog, theme = { theme }, onClose = { editor = null })
     }
 
-    /** Programs page, keeping the focused row when arriving from Home's right column. */
-    fun openPrograms(row: Int = 0) {
+    /**
+     * Programs page (always its first app page), keeping the focused row: the left slot when
+     * arriving from Photos, the right one when wrapping round from Home ([fromRight]).
+     */
+    fun openPrograms(row: Int = 0, fromRight: Boolean = false) {
         page = Page.Programs
         pressed = -1
         appPage = 0
-        appFocus = (row * 3).coerceAtMost(maxOf(0, appsOnPage.size - 1))
+        appFocus = (row * 3 + if (fromRight) 2 else 0).coerceAtMost(maxOf(0, appsOnPage.size - 1))
     }
 
-    /** Next app page, or false when already on the last one. Focus lands on [row]'s left slot. */
-    fun nextAppPage(row: Int = appFocus / 3): Boolean {
-        if (appPage >= appPageCount - 1) return false
+    /** Next app page; from the last one, round to Home. Focus lands on [row]'s left slot. */
+    fun nextAppPage(row: Int = appFocus / 3) {
+        if (appPage >= appPageCount - 1) {
+            showPage(Page.Home, fromRight = false, row = row)
+            return
+        }
         appPage++
         pressed = -1
         appFocus = (row * 3).coerceAtMost(maxOf(0, appsOnPage.size - 1))
-        return true
     }
 
     /** Previous app page; from the first one, back to Tools. Focus lands on [row]'s right slot. */
@@ -281,25 +286,28 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         appFocus = row * 3 + 2 // earlier pages are always full
     }
 
-    /** Taskbar arrows: the neighbouring launcher page (not Programs' app pages). */
-    val hasPrevPage get() = page.ordinal > 0
-    val hasNextPage get() = page.ordinal < Page.entries.size - 1
+    /**
+     * Taskbar arrows: the neighbouring launcher page (not Programs' app pages). The pages form a
+     * ring, so Home and Programs are next to each other: back on Home is Programs, next on
+     * Programs is Home.
+     */
     fun prevPage() {
-        Page.entries.getOrNull(page.ordinal - 1)?.let { showPage(it, fromRight = true) }
+        val n = Page.entries.size
+        showPage(Page.entries[(page.ordinal - 1 + n) % n], fromRight = true)
     }
     fun nextPage() {
-        Page.entries.getOrNull(page.ordinal + 1)?.let { showPage(it, fromRight = false) }
+        showPage(Page.entries[(page.ordinal + 1) % Page.entries.size], fromRight = false)
     }
 
     /** Goes to [p]; [fromRight] = arriving from the page on its right, [row] = 0 top … 2 bottom. */
     private fun showPage(p: Page, fromRight: Boolean, row: Int = 0) {
         startOpen = false
         when (p) {
-            Page.Home -> { goHome(); if (fromRight) focus = row * 3 + 2 }
+            Page.Home -> { goHome(); focus = row * 3 + if (fromRight) 2 else 0 }
             Page.Widgets -> openWidgets(fromRight, row)
             Page.Tools -> openTools(fromRight, row)
             Page.Photos -> openPhotos(fromRight, row)
-            Page.Programs -> openPrograms(row)
+            Page.Programs -> openPrograms(row, fromRight)
         }
     }
 
@@ -385,11 +393,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         }
     }
 
-    /** Back key: one page toward Home (Programs' app pages one at a time, then Tools, Widgets, Home). */
+    /** Back key: one page toward Home (Photos, Tools, Widgets, Home). Programs is next to Home, so straight there. */
     private fun stepBack() {
         when (page) {
             Page.Home -> goHome()
-            Page.Programs -> prevAppPage()
+            Page.Programs -> showPage(Page.Home, fromRight = false, row = appFocus / 3)
             else -> prevPage()
         }
     }
@@ -542,7 +550,10 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> { if (down && focus >= 3) focus -= 3; return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (down && focus <= 5) focus += 3; return true }
-            KeyEvent.KEYCODE_DPAD_LEFT -> { if (down && focus % 3 > 0) focus -= 1; return true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (down) { if (focus % 3 > 0) focus -= 1 else if (first) openPrograms(focus / 3, fromRight = true) }
+                return true
+            }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (down) { if (focus % 3 < 2) focus += 1 else if (first) openWidgets(fromRight = false, row = focus / 3) }
                 return true
@@ -732,7 +743,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> { if (down && appFocus >= 3) appFocus -= 3; return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (down && appFocus + 3 < count) appFocus += 3; return true }
-            // Edges flip the app page; left on the first page goes back to Home.
+            // Edges flip the app page; left on the first page goes to Photos, right on the last round to Home.
             // Page flips only on the first key-down so a held key doesn't race through the pages.
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (down) { if (col > 0) appFocus -= 1 else if (first) prevAppPage() }
