@@ -78,3 +78,12 @@ SPEC.md              full feature spec and the measured keymap
 
 Asset packs and fonts are credited in the app (`Start › Credits`) and in
 [ASSET-LICENSES.md](ASSET-LICENSES.md).
+
+## License
+
+The launcher's code is free software under the [GNU General Public License v3.0](LICENSE).
+You can use, change and share it. If you share a changed version, you must share its source
+under the same license.
+
+The fonts keep their own SIL Open Font License. The art packs are not part of this repo and
+are not covered by this license.
