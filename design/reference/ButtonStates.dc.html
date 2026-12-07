@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Button states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 560px; height: 540px; box-sizing: border-box; background: #FBF5E8; border: 2px solid #4A3426; padding: 20px; font-family: 'DotGothic16', monospace; color: #4A3426; display: flex; flex-direction: column; gap: 14px">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: center; font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 16px">
+<span>Variant</span><span>Normal</span><span>Hover / focus</span><span>Pressed</span>
+</div>
+<sc-for list="{{variants}}" as="v" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: center">
+<span style="font-size: 15px">{{v.name}}</span>
+<dc-import name="BevelButton" label="✿ Start" variant="{{v.id}}" state="normal" hint-size="96px,36px"></dc-import>
+<dc-import name="BevelButton" label="✿ Start" variant="{{v.id}}" state="hover" hint-size="96px,36px"></dc-import>
+<dc-import name="BevelButton" label="✿ Start" variant="{{v.id}}" state="pressed" hint-size="96px,36px"></dc-import>
+</div>
+</sc-for>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: center; margin-top: 6px">
+<span style="font-size: 15px">Tile</span>
+<dc-import name="Tile" key-num="2" label="Messages" state="normal" hint-size="100%,112px"></dc-import>
+<dc-import name="Tile" key-num="2" label="Messages" state="hover" hint-size="100%,112px"></dc-import>
+<dc-import name="Tile" key-num="2" label="Messages" state="pressed" hint-size="100%,112px"></dc-import>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.4">Selected (keypad focus) = mustard tile with the moss ring, as on the home screen. In live mode, components react to hover and clicks.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { variants: [
+      { id: 'sage', name: 'Sage (main)' },
+      { id: 'peach', name: 'Peach' },
+      { id: 'mustard', name: 'Mustard' },
+      { id: 'plain', name: 'Plain' }
+    ] };
+  }
+}
+</script>
+</body>
+</html>

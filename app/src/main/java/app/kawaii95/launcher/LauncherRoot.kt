@@ -1,0 +1,194 @@
+package app.kawaii95.launcher
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import app.kawaii95.launcher.components.CoverAssetImage
+import app.kawaii95.launcher.components.MenuRow
+import app.kawaii95.launcher.components.Taskbar
+import app.kawaii95.launcher.credits.CreditsWindow
+import app.kawaii95.launcher.programs.AppEditorWindow
+import app.kawaii95.launcher.components.cached
+import app.kawaii95.launcher.components.Win95Window
+import app.kawaii95.launcher.home.HomeContent
+import app.kawaii95.launcher.home.TaskbarDeco
+import app.kawaii95.launcher.programs.ProgramsContent
+import app.kawaii95.launcher.photos.FrameMenuWindow
+import app.kawaii95.launcher.photos.PhotosContent
+import app.kawaii95.launcher.settings.SettingsWindow
+import app.kawaii95.launcher.status.StatusStrip
+import app.kawaii95.launcher.theme.K95Size
+import app.kawaii95.launcher.theme.LocalK95
+import app.kawaii95.launcher.util.px
+import app.kawaii95.launcher.widgets.ToolsContent
+import app.kawaii95.launcher.widgets.WidgetsContent
+
+/** The launcher's pages plus the Start menu, which works on every page. */
+@Composable
+fun LauncherRoot(state: LauncherState) {
+    Box(Modifier.fillMaxSize()) {
+        Background(if (state.wallpaperOn) state.wallpaperPath else null, Modifier.fillMaxSize().cached())
+        PageFrame(state)
+        if (state.startOpen) StartMenu(state)
+        if (state.creditsOpen) CreditsWindow(state)
+        state.editor?.let { AppEditorWindow(it) }
+        state.settingsPanel?.let { SettingsWindow(it) }
+        state.frameMenu?.let { FrameMenuWindow(it) }
+    }
+}
+
+private const val SWIPE_PX = 80f
+private const val SLIDE_MS = 220
+
+/** What the content area shows: a launcher page, and for Programs which page of apps. */
+private data class PageKey(val page: Page, val appPage: Int) {
+    /** Left-to-right position, so a slide knows its direction. */
+    val pos get() = page.ordinal * 1000 + appPage
+}
+
+/**
+ * What every page shares: our status strip on top, the taskbar pinned to the bottom, and the
+ * page's windows in between. Those stay put; only the windows slide when the page changes
+ * (including Programs' app pages), like flipping through a carousel.
+ * A horizontal swipe on the content flips pages.
+ */
+@Composable
+private fun PageFrame(state: LauncherState) {
+    Column(Modifier.fillMaxSize()) {
+        StatusStrip(label = state.page.label, showTime = state.page.showTime, modifier = Modifier.cached())
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(K95Size.SCREEN_PADDING.px),
+            verticalArrangement = Arrangement.spacedBy(K95Size.WINDOW_GAP.px),
+        ) {
+            AnimatedContent(
+                targetState = PageKey(state.page, if (state.page == Page.Programs) state.appPage else 0),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .pointerInput(state) {
+                        var dx = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dx = 0f },
+                            onDragEnd = {
+                                if (dx < -SWIPE_PX) state.swipe(forward = true)
+                                else if (dx > SWIPE_PX) state.swipe(forward = false)
+                            },
+                        ) { _, amount -> dx += amount }
+                    },
+                transitionSpec = {
+                    val dir = if (targetState.pos > initialState.pos) 1 else -1
+                    // Travel one content width plus the screen margin, so a page leaves exactly at the edge.
+                    val travel = { w: Int -> w + K95Size.SCREEN_PADDING }
+                    val ease = tween<IntOffset>(SLIDE_MS, easing = FastOutSlowInEasing)
+                    slideInHorizontally(ease) { travel(it) * dir } togetherWith
+                        slideOutHorizontally(ease) { -travel(it) * dir }
+                },
+                label = "page",
+            ) { key ->
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(K95Size.WINDOW_GAP.px),
+                ) {
+                    when (key.page) {
+                        Page.Home -> HomeContent(state)
+                        Page.Widgets -> WidgetsContent(state)
+                        Page.Tools -> ToolsContent(state)
+                        Page.Photos -> PhotosContent(state)
+                        Page.Programs -> ProgramsContent(state, key.appPage)
+                    }
+                }
+            }
+            Box {
+                Taskbar(
+                    pageCount = Page.entries.size,
+                    pageIndex = state.page.ordinal,
+                    startFocused = state.startOpen,
+                    onStart = { if (state.startOpen) state.closeStart() else state.openStart() },
+                    onBack = if (state.hasPrevPage) state::prevPage else null,
+                    onNext = if (state.hasNextPage) state::nextPage else null,
+                    modifier = Modifier.cached(),
+                )
+                TaskbarDeco(state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Background(wallpaper: String?, modifier: Modifier) {
+    val t = LocalK95.current
+    if (wallpaper != null) {
+        CoverAssetImage(wallpaper, modifier)
+    } else {
+        Canvas(modifier) {
+            drawRect(t.ground)
+            val step = 16f
+            var y = step / 2
+            while (y < size.height) {
+                var x = step / 2
+                while (x < size.width) {
+                    drawCircle(t.dots, radius = 1.5f, center = Offset(x, y)); x += step
+                }
+                y += step
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.StartMenu(state: LauncherState) {
+    val t = LocalK95.current
+    // Tap outside to close.
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clickable(remember { MutableInteractionSource() }, indication = null) { state.closeStart() },
+    )
+    Win95Window(
+        "✿ start",
+        t.bar1,
+        modifier = Modifier
+            .align(Alignment.BottomStart)
+            .padding(
+                start = K95Size.SCREEN_PADDING.px,
+                bottom = (K95Size.SCREEN_PADDING + K95Size.TASKBAR_HEIGHT + 6).px,
+            )
+            .width(330.px),
+    ) {
+        Column(Modifier.padding(6.px)) {
+            StartItem.entries.forEachIndexed { i, item ->
+                val label = when (item) {
+                    StartItem.Settings -> "Settings…"
+                    StartItem.Theme -> "Theme: ${t.name}"
+                    StartItem.Credits -> "Credits"
+                    StartItem.HomeApp -> "Home app…"
+                }
+                MenuRow("${i + 1}  $label", focused = state.startFocus == i, onClick = { state.activateStart(item) })
+            }
+        }
+    }
+}

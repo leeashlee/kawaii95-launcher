@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Widgets page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=VT323&amp;family=DotGothic16&amp;family=Pixelify+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 480px; height: 800px; box-sizing: border-box; position: relative; background-color: {{ground}}; background-image: {{bgImage}}; background-size: {{bgSize}}; background-position: center; font-family: 'DotGothic16', monospace; color: {{ink}}; display: flex; flex-direction: column; padding: 16px; gap: 14px">
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="☁ weather.exe" bg="{{bar1}}" theme="{{theme}}" show-buttons="{{ true }}" hint-size="100%,34px"></dc-import>
+<div style="display: flex; align-items: center; gap: 14px; padding: 10px 16px">
+<img src="{{weatherIcon}}" alt="" style="width: 64px; height: 64px; image-rendering: pixelated">
+<span style="font-family: 'VT323', monospace; font-size: 64px; line-height: 0.85">10°</span>
+<div style="display: flex; flex-direction: column; gap: 2px; font-size: 15px; margin-left: auto; text-align: right">
+<span>Rain</span>
+<span>Air: good</span>
+</div>
+</div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="♥ steps.exe" bg="{{bar2}}" theme="{{theme}}" show-buttons="{{ false }}" hint-size="100%,34px"></dc-import>
+<div style="padding: 8px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<img src="{{petUrl}}" alt="Pixel pet" style="width: 64px; height: 64px; image-rendering: pixelated">
+<span style="font-family: 'VT323', monospace; font-size: 38px; line-height: 0.85">56</span>
+<span style="font-size: 13px">steps today</span>
+<div style="width: 100%; height: 14px; border: 2px solid {{ink}}; background: #FFFFFF; box-sizing: border-box"><div style="width: 6%; height: 100%; background: {{bar1}}"></div></div>
+</div>
+</section>
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="♪ radio.exe" bg="{{bar3}}" theme="{{theme}}" show-buttons="{{ false }}" hint-size="100%,34px"></dc-import>
+<div style="padding: 8px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<img src="{{radioIcon}}" alt="" style="width: 56px; height: 56px; image-rendering: pixelated">
+<span style="font-family: 'Pixelify Sans', monospace; font-size: 18px">FM radio</span>
+<div style="display: flex; gap: 6px">
+<button aria-label="Previous station" style="font-family: 'Pixelify Sans', monospace; width: 40px; min-height: 36px; color: {{ink}}; background: {{bar3}}; border: 2px solid {{ink}}; box-shadow: inset -2px -2px 0 {{bevel}}, inset 2px 2px 0 #FFFFFF">◀</button>
+<button aria-label="Play" style="font-family: 'Pixelify Sans', monospace; width: 44px; min-height: 36px; color: {{ink}}; background: {{bar1}}; border: 2px solid {{ink}}; box-shadow: inset -2px -2px 0 {{bevel}}, inset 2px 2px 0 #FFFFFF">▶</button>
+<button aria-label="Next station" style="font-family: 'Pixelify Sans', monospace; width: 40px; min-height: 36px; color: {{ink}}; background: {{bar3}}; border: 2px solid {{ink}}; box-shadow: inset -2px -2px 0 {{bevel}}, inset 2px 2px 0 #FFFFFF">▶</button>
+</div>
+</div>
+</section>
+</div>
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="✎ notes.exe" bg="{{bar2}}" theme="{{theme}}" show-buttons="{{ true }}" hint-size="100%,34px"></dc-import>
+<div style="padding: 10px 14px 12px; display: flex; gap: 12px; align-items: flex-start">
+<img src="{{noteIcon}}" alt="" style="width: 48px; height: 48px; image-rendering: pixelated">
+<div style="flex-grow: 1; background: {{bar3}}; border: 2px solid {{ink}}; padding: 8px 10px; font-size: 14px; line-height: 1.5; white-space: pre-line">[ latest Obsidian note ]
+tap to open · # for a new note</div>
+</div>
+</section>
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="⚙ control panel" bg="{{bar1}}" theme="{{theme}}" show-buttons="{{ false }}" hint-size="100%,34px"></dc-import>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px">
+<button aria-label="Flashlight" aria-pressed="{{c0.on}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 60px; font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 16px; color: {{ink}}; background: {{c0.bg}}; border: 2px solid {{ink}}; box-shadow: {{c0.shadow}}; cursor: pointer; text-align: left" onClick="{{c0.flip}}"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 12 12" shape-rendering="crispEdges" fill="{{ink}}"><rect x="2" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="8" y="0" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="1" y="3" width="9" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="9" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="8" y="5" width="1" height="1"/><rect x="3" y="6" width="5" height="1"/><rect x="3" y="7" width="1" height="1"/><rect x="5" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/><rect x="3" y="8" width="5" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="7" y="9" width="1" height="1"/><rect x="3" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/><rect x="3" y="11" width="5" height="1"/></svg><span>{{c0.label}}</span></button>
+<button aria-label="Magnifier" aria-pressed="{{c1.on}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 60px; font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 16px; color: {{ink}}; background: {{c1.bg}}; border: 2px solid {{ink}}; box-shadow: {{c1.shadow}}; cursor: pointer; text-align: left" onClick="{{c1.flip}}"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 12 12" shape-rendering="crispEdges" fill="{{ink}}"><rect x="2" y="0" width="4" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="7" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="3" y="3" width="2" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="3" y="4" width="2" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/><rect x="2" y="7" width="6" height="1"/><rect x="7" y="8" width="2" height="1"/><rect x="8" y="9" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/><rect x="10" y="11" width="2" height="1"/></svg><span>{{c1.label}}</span></button>
+<button aria-label="Sound" aria-pressed="{{c2.on}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 60px; font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 16px; color: {{ink}}; background: {{c2.bg}}; border: 2px solid {{ink}}; box-shadow: {{c2.shadow}}; cursor: pointer; text-align: left" onClick="{{c2.flip}}"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 12 12" shape-rendering="crispEdges" fill="{{ink}}"><rect x="5" y="0" width="1" height="1"/><rect x="4" y="1" width="2" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="3" y="2" width="3" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="0" y="3" width="6" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="0" y="4" width="6" height="1"/><rect x="9" y="4" width="1" height="1"/><rect x="11" y="4" width="1" height="1"/><rect x="0" y="5" width="6" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="11" y="5" width="1" height="1"/><rect x="0" y="6" width="6" height="1"/><rect x="9" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="0" y="7" width="6" height="1"/><rect x="8" y="7" width="1" height="1"/><rect x="10" y="7" width="1" height="1"/><rect x="3" y="8" width="3" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="4" y="9" width="2" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/></svg><span>{{c2.label}}</span></button>
+<button aria-label="Brightness" aria-pressed="{{c3.on}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 60px; font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 16px; color: {{ink}}; background: {{c3.bg}}; border: 2px solid {{ink}}; box-shadow: {{c3.shadow}}; cursor: pointer; text-align: left" onClick="{{c3.flip}}"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 12 12" shape-rendering="crispEdges" fill="{{ink}}"><rect x="5" y="0" width="2" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="2" height="1"/><rect x="10" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="4" y="3" width="4" height="1"/><rect x="3" y="4" width="6" height="1"/><rect x="0" y="5" width="2" height="1"/><rect x="3" y="5" width="6" height="1"/><rect x="10" y="5" width="2" height="1"/><rect x="0" y="6" width="2" height="1"/><rect x="3" y="6" width="6" height="1"/><rect x="10" y="6" width="2" height="1"/><rect x="3" y="7" width="6" height="1"/><rect x="4" y="8" width="4" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="1" y="10" width="1" height="1"/><rect x="5" y="10" width="2" height="1"/><rect x="10" y="10" width="1" height="1"/><rect x="5" y="11" width="2" height="1"/></svg><span>{{c3.label}}</span></button>
+</div>
+</section>
+<div aria-hidden="true" style="flex-grow: 1"></div>
+<dc-import name="Taskbar" center="○ ○ ● ○ ○" right="Back" theme="{{theme}}" hint-size="100%,52px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"wallpaper":{"editor":"boolean","default":true},"pet":{"editor":"enum","options":["cat","cat1","cat2","cat3","dog","dog1","dog2","dog3","dog4","dog5"],"default":"cat1"},"$preview":{"width":480,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { on: { Flash: false, Zoom: false, Sound: true, 'Lite 77%': false } }; }
+  renderVals() {
+    const THEMES = {
+      camp: { ink: '#4A3426', ground: '#FBF5E8', dots: '#E6D9BE', bevel: '#C9B596', bar1: '#B9CC92', bar2: '#F2A88E', bar3: '#F2D27A', sky: '#A9C1DE', wall: '/_blob/32620c07e3d4ff9c62b654adaa48f7c2', sel: '#F2D27A' },
+      girly: { ink: '#5B3A7A', ground: '#FFF3F8', dots: '#F5D3E4', bevel: '#D9B8E6', bar1: '#F7A8C8', bar2: '#C9B3F5', bar3: '#FFD6E7', sky: '#CDE3FA', wall: '/_blob/d9399f5b1f1f057718233c905cfb52f3', sel: '#FFD6E7' }
+    };
+    const theme = this.props.theme ?? 'camp';
+    const T = THEMES[theme] || THEMES.camp;
+    const useWall = this.props.wallpaper ?? true;
+    const base = {
+      theme, ink: T.ink, ground: T.ground, bevel: T.bevel, bar1: T.bar1, bar2: T.bar2, bar3: T.bar3, sky: T.sky, sel: T.sel,
+      bgImage: useWall ? 'url(' + T.wall + ')' : 'radial-gradient(' + T.dots + ' 1.5px, transparent 1.5px)',
+      bgSize: useWall ? 'cover' : '16px 16px'
+    };
+    const pets = {"cat": "/_blob/4ac5ab7376a319ec2da1a77260e238e9", "cat1": "/_blob/6a62d48b687b09f72d314758cac30f82", "cat2": "/_blob/1316da338d9efd1ef16f4101450f2be8", "cat3": "/_blob/ab6a989d63da7591adf842f3c317abdf", "dog": "/_blob/4284b54ffcd881ff075027dd5e4ef729", "dog1": "/_blob/9cf1fc96dfb5b1e8728f8c4b2953da11", "dog2": "/_blob/6cff614db028c2923a1d869478c3df06", "dog3": "/_blob/385565c5d4fb41a90a77894429e3f174", "dog4": "/_blob/2d5e36d9800b4a601aea8b0f12186e55", "dog5": "/_blob/9e48d3a577b7f32f0c711a9282fa15d7"};
+    const names = ['Flash', 'Zoom', 'Sound', 'Lite 77%'];
+    const toggles = names.map((label) => {
+      const on = !!this.state.on[label];
+      return {
+        label, on: on ? 'true' : 'false',
+        bg: on ? T.bar1 : '#FFFFFF',
+        shadow: on ? 'inset 3px 3px 0 ' + T.bevel + ', inset -2px -2px 0 #FFFFFF' : 'inset -3px -3px 0 ' + T.bevel + ', inset 3px 3px 0 #FFFFFF',
+        flip: () => this.setState({ on: Object.assign({}, this.state.on, { [label]: !on }) })
+      };
+    });
+    return Object.assign(base, {
+      c0: toggles[0], c1: toggles[1], c2: toggles[2], c3: toggles[3],
+      petUrl: pets[this.props.pet ?? 'cat1'] || pets.cat1,
+      weatherIcon: theme === 'girly' ? '/_blob/63828336eb85ab8012ad37b905069ca7' : '/_blob/26e0d6048dee4de0544b0e91729eb89f',
+      radioIcon: theme === 'girly' ? '/_blob/ef7ce2de7804a41522f623a6912179b5' : '/_blob/3cf7f151b9a4dbb2c9b84b1417fedfd9',
+      noteIcon: theme === 'girly' ? '/_blob/8e91076fc6e9b5b225e388473058e657' : '/_blob/66ed4ae4c4ea2920f49a3e3af1d3e316',
+      toggles
+    });
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Cozy Camp "ground" from design/tokens.json; shown before Compose draws. -->
+    <color name="ground">#FBF5E8</color>
+</resources>

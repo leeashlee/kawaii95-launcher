@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Title bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; box-sizing: border-box; background: {{bg}}; border-bottom: 2px solid {{ink}}; display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 10px; font-family: 'Pixelify Sans', monospace; color: {{ink}}">
+<span style="font-weight: 600; font-size: {{fontSize}}">{{label}}</span>
+<sc-if value="{{showButtons}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 4px">
+<span aria-hidden="true" style="width: 20px; height: 18px; background: {{cream}}; border: 2px solid {{ink}}; font-size: 12px; line-height: 16px; text-align: center; font-family: 'DotGothic16', monospace">_</span>
+<span aria-hidden="true" style="width: 20px; height: 18px; background: {{cream}}; border: 2px solid {{ink}}; font-size: 12px; line-height: 16px; text-align: center; font-family: 'DotGothic16', monospace">x</span>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"label":{"editor":"text","default":"♥ clock.exe"},"bg":{"editor":"color","default":"#B9CC92","options":["#B9CC92","#F2A88E","#F2D27A","#A9C1DE"]},"showButtons":{"editor":"boolean","default":true},"small":{"editor":"boolean","default":false},"$preview":{"width":300,"height":34}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const PAL = {
+      camp: { ink: '#4A3426', cream: '#FBF5E8', paper: '#FFFFFF', bevel: '#C9B596', sel: '#F2D27A', pressed: '#E8C25A', ring: '#5E7D3E' },
+      girly: { ink: '#5B3A7A', cream: '#FFF3F8', paper: '#FFFFFF', bevel: '#D9B8E6', sel: '#FFD6E7', pressed: '#F7A8C8', ring: '#8A5CC7' }
+    };
+    const P = PAL[this.props.theme ?? 'camp'] || PAL.camp;
+    return {
+      ink: P.ink,
+      cream: P.cream,
+      label: this.props.label ?? '♥ clock.exe',
+      bg: this.props.bg ?? '#B9CC92',
+      showButtons: this.props.showButtons ?? true,
+      fontSize: (this.props.small ?? false) ? '15px' : '18px'
+    };
+  }
+}
+</script>
+</body>
+</html>

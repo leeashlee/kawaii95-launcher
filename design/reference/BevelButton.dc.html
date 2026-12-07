@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bevel button</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<button style="font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 17px; color: {{ink}}; background: {{bg}}; border: 2px solid {{ink}}; box-shadow: {{shadow}}; outline: {{ring}}; outline-offset: 2px; padding: {{pad}}; min-height: 36px; cursor: pointer" onMouseEnter="{{enter}}" onMouseLeave="{{leave}}" onMouseDown="{{down}}" onMouseUp="{{up}}" onFocus="{{enter}}" onBlur="{{leave}}">{{label}}</button>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"label":{"editor":"text","default":"✿ Start"},"variant":{"editor":"enum","options":["sage","peach","mustard","plain","pink","lilac"],"default":"sage"},"state":{"editor":"enum","options":["live","normal","hover","pressed"],"default":"live"},"$preview":{"width":120,"height":40}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { hover: false, down: false }; }
+  renderVals() {
+    const pal = {
+      sage: ['#B9CC92', '#CBDBA9', '#8EA466'],
+      peach: ['#F2A88E', '#F6BCA6', '#C97A5C'],
+      mustard: ['#F2D27A', '#F7DE96', '#C9A440'],
+      plain: ['#FBF5E8', '#FFFFFF', '#C9B596'],
+      pink: ['#F7A8C8', '#FBC4DA', '#D9739E'],
+      lilac: ['#C9B3F5', '#DCCDF9', '#9A7DD8']
+    };
+    const v = pal[this.props.variant ?? 'sage'] || pal.sage;
+    const ink = (this.props.theme ?? 'camp') === 'girly' ? '#5B3A7A' : '#4A3426';
+    const forced = this.props.state ?? 'live';
+    const look = forced !== 'live' ? forced : (this.state.down ? 'pressed' : (this.state.hover ? 'hover' : 'normal'));
+    const pressed = look === 'pressed';
+    const hover = look === 'hover';
+    return {
+      label: this.props.label ?? '✿ Start',
+      bg: hover ? v[1] : v[0],
+      shadow: pressed ? 'inset 2px 2px 0 ' + v[2] + ', inset -2px -2px 0 #FFFFFF' : 'inset -2px -2px 0 ' + v[2] + ', inset 2px 2px 0 #FFFFFF',
+      pad: pressed ? '5px 11px 3px 13px' : '4px 12px',
+      ink,
+      ring: hover || pressed ? '2px dotted ' + ((this.props.theme ?? 'camp') === 'girly' ? '#8A5CC7' : '#5E7D3E') : 'none',
+      enter: () => this.setState({ hover: true }),
+      leave: () => this.setState({ hover: false, down: false }),
+      down: () => this.setState({ down: true }),
+      up: () => this.setState({ down: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

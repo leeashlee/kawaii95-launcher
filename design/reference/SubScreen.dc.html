@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outer screen clock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&amp;family=DotGothic16&amp;family=Pixelify+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 284px; height: 240px; box-sizing: border-box; background: {{frame}}; padding: 10px; font-family: 'DotGothic16', monospace; color: {{ink}}">
+<div style="height: 100%; box-sizing: border-box; background: {{cream}}; border: 2px solid #FFFFFF; box-shadow: inset -3px -3px 0 {{bevel}}; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="♥ hello!" bg="{{bar}}" theme="{{theme}}" show-buttons="{{ false }}" small="{{ true }}" hint-size="100%,30px"></dc-import>
+<div style="flex-grow: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 12px">
+<div style="display: flex; flex-direction: column">
+<span style="font-family: 'VT323', monospace; font-size: 66px; line-height: 0.85">10:48</span>
+<span style="font-size: 15px">Mon · Dec 07</span>
+</div>
+<div style="width: 68px; height: 68px; background: {{petBox}}; border: 2px solid {{ink}}; display: flex; align-items: flex-end; justify-content: center"><img src="{{petUrl}}" alt="Pixel pet" style="width: 64px; height: 64px; image-rendering: pixelated"></div>
+</div>
+<div style="border-top: 2px solid {{bevel}}; padding: 3px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 6px"><img src="{{mailUrl}}" alt="" style="width: 20px; height: 20px; image-rendering: pixelated">2 new</span>
+<span>batt 80%</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"pet":{"editor":"enum","options":["cat","cat1","cat2","cat3","dog","dog1","dog2","dog3","dog4","dog5"],"default":"cat1"},"$preview":{"width":284,"height":240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pets = {"cat": "/_blob/4ac5ab7376a319ec2da1a77260e238e9", "cat1": "/_blob/6a62d48b687b09f72d314758cac30f82", "cat2": "/_blob/1316da338d9efd1ef16f4101450f2be8", "cat3": "/_blob/ab6a989d63da7591adf842f3c317abdf", "dog": "/_blob/4284b54ffcd881ff075027dd5e4ef729", "dog1": "/_blob/9cf1fc96dfb5b1e8728f8c4b2953da11", "dog2": "/_blob/6cff614db028c2923a1d869478c3df06", "dog3": "/_blob/385565c5d4fb41a90a77894429e3f174", "dog4": "/_blob/2d5e36d9800b4a601aea8b0f12186e55", "dog5": "/_blob/9e48d3a577b7f32f0c711a9282fa15d7"};
+    const T = { camp: { ink: '#4A3426', cream: '#FBF5E8', bevel: '#C9B596', bar: '#B9CC92', petBox: '#A9C1DE', frame: '#4A3426' }, girly: { ink: '#5B3A7A', cream: '#FFF3F8', bevel: '#D9B8E6', bar: '#F7A8C8', petBox: '#CDE3FA', frame: '#5B3A7A' } }[this.props.theme ?? 'camp'];
+    return { theme: this.props.theme ?? 'camp', ink: T.ink, cream: T.cream, bevel: T.bevel, bar: T.bar, petBox: T.petBox, frame: T.frame, mailUrl: (this.props.theme ?? 'camp') === 'girly' ? '/_blob/6a2fbea7e937e7e25fb558073024c87c' : '/_blob/ae41a0c1ee56c363a6117966a3fc78b0', mailW: (this.props.theme ?? 'camp') === 'girly' ? '24px' : '28px', mailH: (this.props.theme ?? 'camp') === 'girly' ? '24px' : '20px', petUrl: pets[this.props.pet ?? 'cat1'] || pets.cat };
+  }
+}
+</script>
+</body>
+</html>

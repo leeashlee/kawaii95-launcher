@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Public fallback icon (no third-party art): a pixel heart on pink. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_public_bg" />
+    <foreground android:drawable="@drawable/ic_launcher_public_fg" />
+    <monochrome android:drawable="@drawable/ic_launcher_public_fg" />
+</adaptive-icon>

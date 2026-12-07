@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>All programs page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&amp;family=Pixelify+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 480px; height: 800px; box-sizing: border-box; position: relative; background-color: {{ground}}; background-image: {{bgImage}}; background-size: {{bgSize}}; background-position: center; font-family: 'DotGothic16', monospace; color: {{ink}}; display: flex; flex-direction: column; padding: 16px; gap: 14px">
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column; flex-grow: 1">
+<dc-import name="TitleBar" label="⌂ program manager" bg="{{bar1}}" theme="{{theme}}" show-buttons="{{ true }}" hint-size="100%,34px"></dc-import>
+<div style="display: flex; gap: 14px; padding: 4px 12px; border-bottom: 2px solid {{bevel}}; font-size: 14px">
+<span>File</span><span>Options</span><span>Window</span><span>Help</span>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px 0">
+<span style="font-family: 'Pixelify Sans', monospace; font-size: 20px; font-weight: 600">All programs</span>
+<span style="font-size: 14px">{{countLabel}}</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px 14px; flex-grow: 1; align-content: start">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="9">
+<dc-import name="Tile" key-num="{{t.key}}" label="{{t.label}}" selected="{{t.selected}}" icon="{{t.icon}}" icon-w="48px" icon-h="48px" theme="{{theme}}" on-pick="{{t.pick}}" hint-size="100%,112px"></dc-import>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 0 14px 12px">
+<button style="font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 15px; color: {{ink}}; background: {{bar3}}; border: 2px solid {{ink}}; box-shadow: inset -2px -2px 0 {{bevel}}, inset 2px 2px 0 #FFFFFF; padding: 4px 12px; min-height: 36px; cursor: pointer" onClick="{{prev}}">◀ prev</button>
+<span style="font-family: 'Pixelify Sans', monospace; font-size: 16px">page {{pageLabel}}</span>
+<button style="font-family: 'Pixelify Sans', monospace; font-weight: 600; font-size: 15px; color: {{ink}}; background: {{bar3}}; border: 2px solid {{ink}}; box-shadow: inset -2px -2px 0 {{bevel}}, inset 2px 2px 0 #FFFFFF; padding: 4px 12px; min-height: 36px; cursor: pointer" onClick="{{next}}">next ▶</button>
+</div>
+</section>
+<dc-import name="Taskbar" center="○ ○ ○ ○ ●" right="Back" theme="{{theme}}" hint-size="100%,52px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"wallpaper":{"editor":"boolean","default":true},"$preview":{"width":480,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { page: 0, sel: 0 }; }
+  renderVals() {
+    const THEMES = {
+      camp: { ink: '#4A3426', ground: '#FBF5E8', dots: '#E6D9BE', bevel: '#C9B596', bar1: '#B9CC92', bar2: '#F2A88E', bar3: '#F2D27A', sky: '#A9C1DE', wall: '/_blob/32620c07e3d4ff9c62b654adaa48f7c2', sel: '#F2D27A' },
+      girly: { ink: '#5B3A7A', ground: '#FFF3F8', dots: '#F5D3E4', bevel: '#D9B8E6', bar1: '#F7A8C8', bar2: '#C9B3F5', bar3: '#FFD6E7', sky: '#CDE3FA', wall: '/_blob/d9399f5b1f1f057718233c905cfb52f3', sel: '#FFD6E7' }
+    };
+    const theme = this.props.theme ?? 'camp';
+    const T = THEMES[theme] || THEMES.camp;
+    const useWall = this.props.wallpaper ?? true;
+    const base = {
+      theme, ink: T.ink, ground: T.ground, bevel: T.bevel, bar1: T.bar1, bar2: T.bar2, bar3: T.bar3, sky: T.sky, sel: T.sel,
+      bgImage: useWall ? 'url(' + T.wall + ')' : 'radial-gradient(' + T.dots + ' 1.5px, transparent 1.5px)',
+      bgSize: useWall ? 'cover' : '16px 16px'
+    };
+    const APPS = ["Phone", "Message", "Camera", "Contacts", "Clock", "Gallery", "Magnifier", "Radio", "Calculator", "Pedometer", "Voice", "Simple", "Mode Switch", "Settings", "Play Store", "Maps", "A. phone", "Files", "Find Hub", "Aurora Store", "Brave", "Safety", "WA Business", "TT9", "Obsidian", "Signal"];
+    const ICONS = { camp: ["/_blob/7810cbc2f2efbf0bf90e924a4338bf37", "/_blob/c9b9f8bb335304e6549fd37a745feb14", "/_blob/5cd5b819332b5cb0a884e7c9f5afcb86", "/_blob/c51980b470d2e838a9f25945c938a21d", "/_blob/44611163e087d231f42c5d9fc5ff5219", "/_blob/7a8bcd3e87ec2f6514bcb670b444def6", "/_blob/c58bb3eef3841198a5dbf9008ed0b2f2", "/_blob/3cf7f151b9a4dbb2c9b84b1417fedfd9", "/_blob/d51753d02639823fa0257dfabeb092f3", "/_blob/1e7f5b41c17e9bf92fa574895ea3738e", "/_blob/bfc7c6b0214ba2efbf38c690e3214482", "/_blob/f73137969ecd671f0e42db71a0c20f58", "/_blob/2876416cb63cfcb1d64b17ba2c210aeb", "/_blob/599f46afe9d19f34b27f2424077db9c3", "/_blob/aa15657dc978db1269b2ed1057432fae", "/_blob/1c94cc095fb24b87a4777c03b54ee8af", "/_blob/1a33ca80a330101eedf3fcd2badfe9db", "/_blob/6b3684333fd5ed745ace6b8c7e0b6017", "/_blob/94f6e9cbac91d01d08809ca0f424323b", "/_blob/1e87bdead3db62920e871d6a346a585b", "/_blob/c317375508bc657e53b037fd5b6e6302", "/_blob/c4db9eb7250ca703ffb699080ef16929", "/_blob/a73b3b36b8fd82d0b00fd83063e08921", "/_blob/21e382ad52cbb22324db33e376bb577b", "/_blob/66ed4ae4c4ea2920f49a3e3af1d3e316", "/_blob/07babaefa429ede0969c0e0a80e37410"], girly: ["/_blob/4a1996b3b788cd45c3129e9e8b35bc7b", "/_blob/915010e567ac3d3b272043c1d7e864d8", "/_blob/60e115c7d66b0024efab935d95c8a33a", "/_blob/86f088daf4079903e05f5dfe80b69d5a", "/_blob/826fc3d89473502fb15b24a1f56b42ef", "/_blob/3e8ff6892bb962b093e99054eed0e397", "/_blob/850ba0455b70b947d0c6b128a9267d09", "/_blob/7676d85d67beefdedcd3a362b7942794", "/_blob/2ac3b7ae4582b94aac39e70c14c7f024", "/_blob/d74e5769e471e7b5a5b7c08602907161", "/_blob/c3ed270382cb121b6cd30bee4c58bac3", "/_blob/9f2a8ec673a666a0e094d42c02926806", "/_blob/7f34b715c5c2419a71da37cbce039aeb", "/_blob/9c0e89c382ed473108f088fec0172b6b", "/_blob/56df3bf9dcfb624727d7331f0c8c38ab", "/_blob/bf26bf2a0cfb702a632362a46cbd4495", "/_blob/e2f9d309b0186023f632bae80bf80264", "/_blob/113518d61a0a300c72160676f71ec36a", "/_blob/a8d7aa9b75221785f38d0077452698e5", "/_blob/c51a3c1f0a2c8b49976b7796abf0f9dd", "/_blob/a503e92670cb10fe994188d4add7e3a8", "/_blob/5427dd2a469e0f74faceb22d356bf924", "/_blob/299769756c87be3a7d542cbf2b4452bd", "/_blob/1a80dde39b8ed9bd9a84bb2f74aa6c77", "/_blob/ebb9ae01a2e3985e94300581951d6afa", "/_blob/3a453daeaa6109885b88703ba953b7b9"] };
+    const icons = ICONS[theme] || ICONS.camp;
+    const pages = Math.ceil(APPS.length / 9);
+    const pg = this.state.page;
+    const start = pg * 9;
+    return Object.assign(base, {
+      countLabel: APPS.length + ' apps',
+      pageLabel: (pg + 1) + ' / ' + pages,
+      tiles: APPS.slice(start, start + 9).map((label, j) => {
+        const idx = start + j;
+        return { key: String(j + 1), label, icon: icons[idx], selected: this.state.sel === idx, pick: () => this.setState({ sel: idx }) };
+      }),
+      prev: () => this.setState({ page: Math.max(0, pg - 1) }),
+      next: () => this.setState({ page: Math.min(pages - 1, pg + 1) })
+    });
+  }
+}
+</script>
+</body>
+</html>

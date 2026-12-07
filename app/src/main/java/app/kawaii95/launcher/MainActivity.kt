@@ -1,0 +1,183 @@
+package app.kawaii95.launcher
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Bundle
+import android.view.KeyEvent
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
+import app.kawaii95.launcher.home.openHomeSettings
+import app.kawaii95.launcher.theme.K95Theme
+import app.kawaii95.launcher.ui.KeyLog
+import app.kawaii95.launcher.ui.KeyTesterScreen
+
+/**
+ * The launcher's only activity. Key presses go to [LauncherState.onKey]; while the key tester
+ * is open, every key is logged instead (Logcat tag "K95Keys").
+ */
+class MainActivity : ComponentActivity() {
+
+    private lateinit var state: LauncherState
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            KeyLog.event("broadcast ${intent.action?.substringAfterLast('.')}")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        state = LauncherState(this, lifecycleScope)
+        // notes.exe: the system folder picker (the launcher has no storage permission of its own).
+        val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) state.notes.setFolder(uri)
+        }
+        // Photos: Android's photo picker (no permission; only the picked photos are shared with us)
+        // and the folder picker for an optional photo folder.
+        val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
+            lifecycleScope.launch { state.photos.addFavourites(uris) }
+        }
+        val pickPhotoFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) state.photos.setFolder(uri)
+        }
+        state.pickFavourites = {
+            try {
+                pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "No photo picker on this phone", Toast.LENGTH_SHORT).show()
+            }
+        }
+        state.pickPhotoFolder = {
+            try {
+                pickPhotoFolder.launch(null)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "No file picker on this phone", Toast.LENGTH_SHORT).show()
+            }
+        }
+        state.pickNotesFolder = {
+            try {
+                pickFolder.launch(null)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "No file picker on this phone", Toast.LENGTH_SHORT).show()
+            }
+        }
+        KeyLog.event("onCreate")
+        logConfig("start", resources.configuration)
+
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        // Keep the Programs list current (installs, removals) while the launcher is visible.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { state.catalog.watch(state::updateApps) }
+        }
+
+        setContent {
+            K95Theme(state.theme) {
+                when (state.screen) {
+                    Screen.Home -> LauncherRoot(state)
+                    Screen.KeyTester -> KeyTesterScreen(
+                        onOpenHomeSettings = { openHomeSettings(this) },
+                        onClear = KeyLog::clear,
+                        onClose = { state.goHome() },
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Hide the system status bar while the launcher is in front; we draw our own StatusStrip.
+     * A swipe down from the top edge still shows it (and the notification shade) for a moment.
+     * Other apps keep the normal status bar.
+     */
+    private fun hideSystemStatusBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
+        }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(screenReceiver)
+        super.onDestroy()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (state.screen == Screen.KeyTester) {
+            KeyLog.key(event)
+            return true
+        }
+        return state.onKey(event) || super.dispatchKeyEvent(event)
+    }
+
+    /** Home key while we are the default launcher: back to Home, menus closed. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val home = intent.hasCategory(Intent.CATEGORY_HOME)
+        KeyLog.event("onNewIntent${if (home) " (HOME)" else ""} ${intent.action ?: ""}")
+        if (home) state.goHome() // also the way out of the key tester
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_STEPS) state.steps.recheck()
+        if (requestCode == REQ_LOCATION) state.onLocationPermission()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Permissions can change in the system settings while we're away.
+        state.onResumed()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        logConfig("configChanged", newConfig)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemStatusBar() // the system can bring it back after another app
+    }
+
+    override fun onStop() {
+        // Leaving the launcher (an app opened, screen off): drop any half-pressed tile.
+        state.closeStart()
+        super.onStop()
+    }
+
+    private fun logConfig(label: String, c: Configuration) {
+        KeyLog.event(
+            "$label kbd=${c.keyboard} kbdHidden=${c.keyboardHidden} " +
+                "hardKbdHidden=${c.hardKeyboardHidden} nav=${c.navigation} navHidden=${c.navigationHidden}"
+        )
+    }
+}

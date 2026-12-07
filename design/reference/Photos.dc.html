@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photos page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&amp;family=Pixelify+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 480px; height: 800px; box-sizing: border-box; position: relative; background-color: {{ground}}; background-image: {{bgImage}}; background-size: {{bgSize}}; background-position: center; font-family: 'DotGothic16', monospace; color: {{ink}}; display: flex; flex-direction: column; padding: 16px; gap: 14px">
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; display: flex; flex-direction: column; flex-grow: 1">
+<dc-import name="TitleBar" label="✿ my pictures" bg="{{bar2}}" theme="{{theme}}" show-buttons="{{ true }}" hint-size="100%,34px"></dc-import>
+<div style="display: flex; gap: 14px; align-items: center; padding: 4px 12px; border-bottom: 2px solid {{bevel}}; font-size: 14px">
+<span>File</span><span>Edit</span><span>View</span><span>Help</span>
+<button style="margin-left: auto; font-family: 'DotGothic16', monospace; font-size: 13px; color: {{ink}}; background: {{ground}}; border: 2px dashed {{bevel}}; padding: 2px 8px; min-height: 30px; cursor: pointer">+ add photo</button>
+</div>
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 12px; flex-grow: 1">
+<span style="font-size: 13px">medium widget</span>
+<div style="position: relative; border: 2px solid {{ink}}; box-shadow: 3px 3px 0 {{bevel}}; aspect-ratio: 2.1 / 1; overflow: hidden; background: {{sky}}">
+<img src="{{featured}}" alt="Featured photo" style="width: 100%; height: 100%; object-fit: cover; display: block">
+<span style="position: absolute; left: 8px; bottom: 6px; font-size: 13px; background: #FFFFFF; border: 2px solid {{ink}}; padding: 0 6px">{{caption}}</span>
+<button aria-label="Previous photo" onClick="{{prev}}" style="left: 8px; position: absolute; top: 50%; transform: translateY(-50%); width: 40px; min-height: 40px; font-family: 'Pixelify Sans', monospace; color: {{ink}}; background: {{bar3}}; border: 2px solid {{ink}}; box-shadow: inset -2px -2px 0 {{bevel}}, inset 2px 2px 0 #FFFFFF; cursor: pointer">◀</button>
+<button aria-label="Next photo" onClick="{{next}}" style="right: 8px; position: absolute; top: 50%; transform: translateY(-50%); width: 40px; min-height: 40px; font-family: 'Pixelify Sans', monospace; color: {{ink}}; background: {{bar3}}; border: 2px solid {{ink}}; box-shadow: inset -2px -2px 0 {{bevel}}, inset 2px 2px 0 #FFFFFF; cursor: pointer">▶</button>
+</div>
+<span style="font-size: 13px">small widgets</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{thumbs}}" as="t" hint-placeholder-count="2">
+<button onClick="{{t.pick}}" aria-label="Show this photo" style="padding: 0; border: 2px solid {{ink}}; box-shadow: {{t.shadow}}; aspect-ratio: 1 / 1; overflow: hidden; background: {{sky}}; cursor: pointer">
+<img src="{{t.url}}" alt="Photo" style="width: 100%; height: 100%; object-fit: cover; display: block">
+</button>
+</sc-for>
+</div>
+</div>
+<div style="border-top: 2px solid {{bevel}}; padding: 4px 12px; font-size: 13px; display: flex; justify-content: space-between">
+<span>{{countLabel}}</span><span>{{indexLabel}}</span>
+</div>
+</section>
+<dc-import name="Taskbar" center="○ ○ ○ ● ○" right="Back" theme="{{theme}}" hint-size="100%,52px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"wallpaper":{"editor":"boolean","default":true},"$preview":{"width":480,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 0 }; }
+  renderVals() {
+    const THEMES = {
+      camp: { ink: '#4A3426', ground: '#FBF5E8', dots: '#E6D9BE', bevel: '#C9B596', bar1: '#B9CC92', bar2: '#F2A88E', bar3: '#F2D27A', sky: '#A9C1DE', wall: '/_blob/32620c07e3d4ff9c62b654adaa48f7c2', sel: '#F2D27A' },
+      girly: { ink: '#5B3A7A', ground: '#FFF3F8', dots: '#F5D3E4', bevel: '#D9B8E6', bar1: '#F7A8C8', bar2: '#C9B3F5', bar3: '#FFD6E7', sky: '#CDE3FA', wall: '/_blob/d9399f5b1f1f057718233c905cfb52f3', sel: '#FFD6E7' }
+    };
+    const theme = this.props.theme ?? 'camp';
+    const T = THEMES[theme] || THEMES.camp;
+    const useWall = this.props.wallpaper ?? true;
+    const base = {
+      theme, ink: T.ink, ground: T.ground, bevel: T.bevel, bar1: T.bar1, bar2: T.bar2, bar3: T.bar3, sky: T.sky, sel: T.sel,
+      bgImage: useWall ? 'url(' + T.wall + ')' : 'radial-gradient(' + T.dots + ' 1.5px, transparent 1.5px)',
+      bgSize: useWall ? 'cover' : '16px 16px'
+    };
+    const SETS = { camp: ["/_blob/b96f52a4e65886428a922d725deb5f4e", "/_blob/173797ce065abfaf1b4ac1dd138f473c", "/_blob/727d7b3e271c6fc59e74485252606993", "/_blob/ee525b9555f3e15ce67a4fdce1f0b536", "/_blob/f9fdf0798309a8aafa8e919a70233e1e"], girly: ["/_blob/5d4d930784055bdc4c45029b9d41fdd5", "/_blob/3020b77f654ee3d96044177ab1a97221", "/_blob/7213a37a6160ef46558fe8e0e1a2de4d", "/_blob/f5b7a665e1f44c83de5599ce6edb8280"] };
+    const list = SETS[theme] || SETS.camp;
+    const i = this.state.i % list.length;
+    const rest = list.map((url, k) => ({ url, k })).filter((p) => p.k !== i).slice(0, 2);
+    return Object.assign(base, {
+      featured: list[i],
+      caption: 'photo_' + (i + 1) + '.jpg',
+      countLabel: list.length + ' objects',
+      indexLabel: (i + 1) + ' / ' + list.length,
+      thumbs: rest.map((p) => ({ url: p.url, shadow: '3px 3px 0 ' + T.bevel, pick: () => this.setState({ i: p.k }) })),
+      prev: () => this.setState({ i: (i - 1 + list.length) % list.length }),
+      next: () => this.setState({ i: (i + 1) % list.length })
+    });
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,786 @@
+package app.kawaii95.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.view.KeyEvent
+import android.widget.Toast
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.kawaii95.launcher.home.DefaultHomeTiles
+import app.kawaii95.launcher.home.TileSpec
+import app.kawaii95.launcher.home.TileTarget
+import app.kawaii95.launcher.home.launchTile
+import app.kawaii95.launcher.home.openHomeSettings
+import app.kawaii95.launcher.programs.AppCatalog
+import app.kawaii95.launcher.programs.AppEditor
+import app.kawaii95.launcher.programs.AppEntry
+import app.kawaii95.launcher.photos.FrameMenu
+import app.kawaii95.launcher.photos.PhotoStore
+import app.kawaii95.launcher.photos.Slot
+import app.kawaii95.launcher.settings.Settings
+import app.kawaii95.launcher.settings.SettingsPanel
+import app.kawaii95.launcher.theme.K95Themes
+import app.kawaii95.launcher.widgets.Control
+import app.kawaii95.launcher.widgets.ControlPanel
+import app.kawaii95.launcher.widgets.NotesRepo
+import app.kawaii95.launcher.widgets.StepCounter
+import app.kawaii95.launcher.widgets.WeatherRepo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+enum class Screen { Home, KeyTester }
+
+/**
+ * Launcher pages, left to right (SPEC › Navigation). Only pages that exist are listed (Dial and
+ * Photos join later); the taskbar dots, back/next buttons and slide direction follow this order.
+ * [label] is the status strip's page label; [showTime] is off where a clock window shows it.
+ */
+enum class Page(val label: String, val showTime: Boolean) {
+    Home("♥ kawaii95", showTime = false),
+    Widgets("☁ widgets", showTime = true),
+    Tools("⚙ tools", showTime = true),
+    Photos("✿ photos", showTime = true),
+    Programs("⌂ programs", showTime = true),
+}
+
+const val APPS_PER_PAGE = 9
+const val REQ_STEPS = 95
+const val REQ_LOCATION = 96
+private const val RADIO_PACKAGE = "com.hnlens.fmradio"
+private const val CREDITS_STEP = 90f
+
+/** Widgets page focus stops: weather on top, steps and radio below it. */
+const val W_WEATHER = 0
+const val W_STEPS = 1
+const val W_RADIO = 2
+/** The photo frame on Widgets, when one was moved there. */
+const val W_PHOTO = 3
+
+/** Tools page focus stops: notes on top (0), then the 2×2 control panel (1..4 = [Control] + 1). */
+const val T_NOTES = 0
+/** The photo frame on Tools, when one was moved there. */
+const val T_PHOTO = 5
+
+/** Photos page focus stops. */
+const val P_ADD = 0
+const val P_WIDE = 1
+const val P_SQ1 = 2
+const val P_SQ2 = 3
+
+/** Start menu rows, top to bottom. */
+enum class StartItem { Settings, Theme, Credits, HomeApp }
+
+/**
+ * All launcher UI state, plus the keypad handling (see SPEC › Keymap).
+ * Kept in one place so the D-pad / number-key rules are easy to read.
+ */
+class LauncherState(private val context: Context, private val scope: CoroutineScope) {
+    val settings = Settings(context)
+    // Widget services start the first time something needs them (not at launch: the camera
+    // service lookup for the flashlight alone costs tens of ms on this phone).
+    private val weatherLazy = lazy { WeatherRepo(context, settings) }
+    private val stepsLazy = lazy { StepCounter(context) }
+    private val notesLazy = lazy { NotesRepo(context, settings) }
+    private val controlsLazy = lazy { ControlPanel(context) }
+    val weather by weatherLazy
+    val steps by stepsLazy
+    val notes by notesLazy
+    val controls by controlsLazy
+    val photos by lazy { PhotoStore(context, settings) }
+
+    /** Android's photo picker for favourites, and the folder picker for photos (set by MainActivity). */
+    var pickFavourites: () -> Unit = {}
+    var pickPhotoFolder: () -> Unit = {}
+
+    /** Opens the system folder picker for notes.exe (set by MainActivity). */
+    var pickNotesFolder: () -> Unit = {}
+
+    val theme get() = K95Themes.byId(settings.themeId)
+    var screen by mutableStateOf(Screen.Home)
+    var page by mutableStateOf(Page.Home)
+        private set
+    var tiles by mutableStateOf(DefaultHomeTiles)
+        private set
+
+    /** Focused Home tile, 0..8. */
+    var focus by mutableIntStateOf(0)
+        private set
+    /** Tile drawn pressed (key held), or -1. */
+    var pressed by mutableIntStateOf(-1)
+        private set
+
+    val catalog = AppCatalog(context)
+    /** All launchable apps, A–Z (kept fresh by [AppCatalog.watch], see MainActivity). */
+    var apps by mutableStateOf<List<AppEntry>>(emptyList())
+        private set
+    /** Programs page: which page of 9 apps, and the focused slot on it (0..8). */
+    var appPage by mutableIntStateOf(0)
+        private set
+    var appFocus by mutableIntStateOf(0)
+        private set
+    val appPageCount get() = maxOf(1, (apps.size + APPS_PER_PAGE - 1) / APPS_PER_PAGE)
+    val appsOnPage get() = appsOn(appPage)
+    fun appsOn(page: Int) = apps.drop(page * APPS_PER_PAGE).take(APPS_PER_PAGE)
+
+    var startOpen by mutableStateOf(false)
+        private set
+    var startFocus by mutableIntStateOf(0)
+        private set
+
+    /** Widgets page: focused window ([W_WEATHER], [W_STEPS], [W_RADIO]). */
+    var widgetFocus by mutableIntStateOf(W_WEATHER)
+        private set
+    /** Tools page: [T_NOTES] or a control-panel button 1..4. */
+    var toolFocus by mutableIntStateOf(T_NOTES)
+        private set
+    /** Photos page: [P_ADD], [P_WIDE], [P_SQ1], [P_SQ2]. */
+    var photoFocus by mutableIntStateOf(P_WIDE)
+        private set
+    /** `#` on a photo frame. */
+    var frameMenu by mutableStateOf<FrameMenu?>(null)
+        private set
+
+    val wallpaperOn get() = settings.wallpaper
+    /** The current theme's chosen wallpaper. */
+    val wallpaperPath: String
+        get() = (if (theme == K95Themes.Girly) settings.wallpaperGirly else settings.wallpaperCamp).ifEmpty { theme.wallpaper }
+
+    fun setWallpaper(path: String?) {
+        if (path == null) { settings.wallpaper = false; return }
+        settings.wallpaper = true
+        if (theme == K95Themes.Girly) settings.wallpaperGirly = path else settings.wallpaperCamp = path
+    }
+    val decorationsOn get() = settings.decorations
+    val pet get() = settings.pet
+
+    fun toggleTheme() {
+        settings.themeId = if (theme == K95Themes.Camp) K95Themes.Girly.id else K95Themes.Camp.id
+    }
+
+    fun goHome() {
+        screen = Screen.Home
+        page = Page.Home
+        appPage = 0
+        appFocus = 0
+        startOpen = false
+        creditsOpen = false
+        editor = null
+        settingsPanel = null
+        frameMenu = null
+        pressed = -1
+    }
+
+    fun updateApps(list: List<AppEntry>) {
+        apps = list
+        // After a rename the list re-sorts: keep focus on the app being edited.
+        editor?.let { ed ->
+            val i = list.indexOfFirst { it.component == ed.app.component }
+            if (i >= 0) {
+                ed.app = list[i]
+                appPage = i / APPS_PER_PAGE
+                appFocus = i % APPS_PER_PAGE
+            }
+        }
+        appPage = appPage.coerceIn(0, appPageCount - 1)
+        appFocus = appFocus.coerceIn(0, maxOf(0, appsOnPage.size - 1))
+    }
+
+    /** Start › Settings…, or Home's tile picker. */
+    var settingsPanel by mutableStateOf<SettingsPanel?>(null)
+        private set
+
+    private fun newPanel() = SettingsPanel(this, context, scope, onClose = { settingsPanel = null })
+
+    fun openSettings() {
+        startOpen = false
+        pressed = -1
+        settingsPanel = newPanel()
+    }
+
+    /** Home › `#` or long-press a tile: pick the app it opens. */
+    fun openTilePicker(slot: Int) {
+        focus = slot
+        pressed = -1
+        startOpen = false
+        settingsPanel = newPanel().also { it.openTile(slot, direct = true) }
+    }
+
+    /** After returning from the system settings: permission rows and widgets re-read their state. */
+    fun onResumed() {
+        if (stepsLazy.isInitialized()) steps.recheck()
+        if (controlsLazy.isInitialized()) controls.refresh()
+        settingsPanel?.refresh()
+    }
+
+    /** After the location permission dialog: fetch the weather for here right away. */
+    fun onLocationPermission() {
+        settingsPanel?.refresh()
+        scope.launch { weather.refresh(force = true) }
+    }
+
+    fun openKeyTester() {
+        startOpen = false
+        screen = Screen.KeyTester
+    }
+
+    fun openCredits() {
+        startOpen = false
+        creditsOpen = true
+        creditsScroll.dispatchRawDelta(-creditsScroll.value.toFloat()) // start at the top
+    }
+
+    /** The app the user put on Home slot [slot], or null for the default tile (also if it was uninstalled). */
+    fun tileApp(slot: Int): AppEntry? {
+        val c = settings.tileApp(slot) ?: return null
+        return apps.firstOrNull { it.component == c }
+    }
+
+    /** Programs › `#` or long-press: the properties window for one app. */
+    var editor by mutableStateOf<AppEditor?>(null)
+        private set
+
+    fun editApp(slot: Int) {
+        val app = appsOnPage.getOrNull(slot) ?: return
+        appFocus = slot
+        pressed = -1
+        startOpen = false
+        editor = AppEditor(app, context, catalog, theme = { theme }, onClose = { editor = null })
+    }
+
+    /** Programs page, keeping the focused row when arriving from Home's right column. */
+    fun openPrograms(row: Int = 0) {
+        page = Page.Programs
+        pressed = -1
+        appPage = 0
+        appFocus = (row * 3).coerceAtMost(maxOf(0, appsOnPage.size - 1))
+    }
+
+    /** Next app page, or false when already on the last one. Focus lands on [row]'s left slot. */
+    fun nextAppPage(row: Int = appFocus / 3): Boolean {
+        if (appPage >= appPageCount - 1) return false
+        appPage++
+        pressed = -1
+        appFocus = (row * 3).coerceAtMost(maxOf(0, appsOnPage.size - 1))
+        return true
+    }
+
+    /** Previous app page; from the first one, back to Tools. Focus lands on [row]'s right slot. */
+    fun prevAppPage(row: Int = appFocus / 3) {
+        pressed = -1
+        if (appPage == 0) {
+            openPhotos(fromRight = true, row = row)
+            return
+        }
+        appPage--
+        appFocus = row * 3 + 2 // earlier pages are always full
+    }
+
+    /** Taskbar arrows: the neighbouring launcher page (not Programs' app pages). */
+    val hasPrevPage get() = page.ordinal > 0
+    val hasNextPage get() = page.ordinal < Page.entries.size - 1
+    fun prevPage() {
+        Page.entries.getOrNull(page.ordinal - 1)?.let { showPage(it, fromRight = true) }
+    }
+    fun nextPage() {
+        Page.entries.getOrNull(page.ordinal + 1)?.let { showPage(it, fromRight = false) }
+    }
+
+    /** Goes to [p]; [fromRight] = arriving from the page on its right, [row] = 0 top … 2 bottom. */
+    private fun showPage(p: Page, fromRight: Boolean, row: Int = 0) {
+        startOpen = false
+        when (p) {
+            Page.Home -> { goHome(); if (fromRight) focus = row * 3 + 2 }
+            Page.Widgets -> openWidgets(fromRight, row)
+            Page.Tools -> openTools(fromRight, row)
+            Page.Photos -> openPhotos(fromRight, row)
+            Page.Programs -> openPrograms(row)
+        }
+    }
+
+    private fun openPhotos(fromRight: Boolean, row: Int) {
+        page = Page.Photos
+        pressed = -1
+        photoFocus = when {
+            row == 0 -> P_WIDE
+            fromRight -> P_SQ2
+            else -> P_SQ1
+        }
+    }
+
+    // ---- photo frames ----------------------------------------------------------------------------
+
+    private fun stopOf(slot: Slot) = when (slot) {
+        Slot.Wide -> P_WIDE
+        Slot.Square1 -> P_SQ1
+        Slot.Square2 -> P_SQ2
+        Slot.WidgetsSpot -> W_PHOTO
+        Slot.ToolsSpot -> T_PHOTO
+    }
+
+    /** Jumps to the page holding [slot] with that frame focused (after a move). */
+    private fun showSlot(slot: Slot) {
+        startOpen = false
+        pressed = -1
+        page = slot.page
+        when (slot.page) {
+            Page.Widgets -> widgetFocus = W_PHOTO
+            Page.Tools -> toolFocus = T_PHOTO
+            else -> photoFocus = stopOf(slot)
+        }
+    }
+
+    /** `#` or long-press: the frame's menu, or a new frame on an empty slot. */
+    fun frameAction(slot: Slot) {
+        pressed = -1
+        focusFrame(slot) // a long-press moves the focus too, so the next # or OK means this frame
+        if (photos.hasFrame(slot)) {
+            frameMenu = FrameMenu(slot, photos, onMoved = ::showSlot, onClose = { frameMenu = null })
+        } else {
+            photos.create(slot)
+        }
+    }
+
+    private fun focusFrame(slot: Slot) {
+        when (slot.page) {
+            Page.Widgets -> widgetFocus = W_PHOTO
+            Page.Tools -> toolFocus = T_PHOTO
+            else -> photoFocus = stopOf(slot)
+        }
+    }
+
+    /** OK or a tap on a frame: the wide frame and spots show the next photo; a square swaps into the wide one. */
+    fun activateFrame(slot: Slot) {
+        focusFrame(slot)
+        when {
+            !photos.hasFrame(slot) -> photos.create(slot)
+            photos.feed.isEmpty() -> pickFavourites()
+            slot == Slot.Square1 || slot == Slot.Square2 -> photos.swapWithWide(slot)
+            else -> photos.next(slot)
+        }
+    }
+
+    private fun openWidgets(fromRight: Boolean, row: Int) {
+        page = Page.Widgets
+        pressed = -1
+        widgetFocus = when {
+            row == 0 -> W_WEATHER
+            fromRight -> W_RADIO
+            else -> W_STEPS
+        }
+    }
+
+    private fun openTools(fromRight: Boolean, row: Int) {
+        page = Page.Tools
+        pressed = -1
+        toolFocus = when (row) {
+            0 -> T_NOTES
+            1 -> if (fromRight) 2 else 1
+            else -> if (fromRight) 4 else 3
+        }
+    }
+
+    /** Back key: one page toward Home (Programs' app pages one at a time, then Tools, Widgets, Home). */
+    private fun stepBack() {
+        when (page) {
+            Page.Home -> goHome()
+            Page.Programs -> prevAppPage()
+            else -> prevPage()
+        }
+    }
+
+    /** A horizontal swipe: [forward] = finger moved right-to-left (towards the next page). */
+    fun swipe(forward: Boolean) {
+        when (page) {
+            Page.Programs -> if (forward) nextAppPage() else prevAppPage()
+            else -> if (forward) nextPage() else prevPage()
+        }
+    }
+
+    // ---- widgets -------------------------------------------------------------------------------
+
+    fun activateWidget(stop: Int) {
+        widgetFocus = stop
+        when (stop) {
+            W_WEATHER ->
+                if (weather.enabled) scope.launch { weather.refresh(force = true) }
+                else toast("Turn weather on in Settings › Weather")
+            W_STEPS -> when {
+                !steps.hasSensor -> toast("This phone has no step counter")
+                !steps.permitted -> (context as? Activity)?.requestPermissions(
+                    arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), REQ_STEPS,
+                )
+                else -> toast("${steps.steps ?: 0} steps today")
+            }
+            W_RADIO -> openPackage(RADIO_PACKAGE, "No FM radio app")
+            W_PHOTO -> activateFrame(Slot.WidgetsSpot)
+        }
+    }
+
+    fun activateTool(stop: Int) {
+        toolFocus = stop
+        if (stop == T_PHOTO) {
+            activateFrame(Slot.ToolsSpot)
+        } else if (stop == T_NOTES) {
+            if (notes.hasFolder) notes.open() else pickNotesFolder()
+        } else {
+            controls.activate(Control.entries[stop - 1])
+        }
+    }
+
+    private fun openPackage(pkg: String, fail: String) {
+        val i = context.packageManager.getLaunchIntentForPackage(pkg) ?: return toast(fail)
+        try {
+            context.startActivity(i)
+        } catch (_: ActivityNotFoundException) {
+            toast(fail)
+        }
+    }
+
+    private fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_SHORT).show()
+
+    fun launchApp(slot: Int) {
+        val app = appsOnPage.getOrNull(slot) ?: return
+        appFocus = slot
+        catalog.launch(app)
+    }
+
+    fun openStart() {
+        startOpen = true
+        startFocus = 0
+    }
+
+    fun closeStart() {
+        startOpen = false
+    }
+
+    /** Start › Credits window, drawn over the current page. */
+    var creditsOpen by mutableStateOf(false)
+        private set
+    val creditsScroll = ScrollState(0)
+
+    fun closeCredits() {
+        creditsOpen = false
+    }
+
+    fun activateTile(index: Int) {
+        focus = index
+        tileApp(index)?.let { catalog.launch(it); return }
+        val spec: TileSpec = tiles.getOrNull(index) ?: return
+        when (spec.target) {
+            TileTarget.Programs -> openPrograms()
+            is TileTarget.Intents -> launchTile(context, spec)
+        }
+    }
+
+    fun activateStart(item: StartItem) {
+        startFocus = item.ordinal
+        when (item) {
+            StartItem.Settings -> openSettings()
+            StartItem.Theme -> toggleTheme()
+            StartItem.Credits -> openCredits()
+            StartItem.HomeApp -> {
+                startOpen = false
+                openHomeSettings(context)
+            }
+        }
+    }
+
+    /**
+     * Returns true when the key was handled. Volume and unknown keys fall through to the system.
+     * Tiles launch on key-UP so that holding a number can become speed dial later (M3).
+     */
+    fun onKey(e: KeyEvent): Boolean {
+        val down = e.action == KeyEvent.ACTION_DOWN
+        val up = e.action == KeyEvent.ACTION_UP
+        val first = down && e.repeatCount == 0
+        val code = e.keyCode
+
+        editor?.let { return it.onKey(e, down, up) }
+        settingsPanel?.let { return it.onKey(e, down, up) }
+        frameMenu?.let { return it.onKey(e, down, up) }
+        if (creditsOpen) return onCreditsKey(e, down, up)
+        // Back / clear: close the menu, otherwise step one page back toward Home. Never leave the launcher.
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_DEL) {
+            if (up && !e.isCanceled) {
+                if (startOpen) closeStart() else stepBack()
+            }
+            return true
+        }
+        if (code == KeyEvent.KEYCODE_STAR) {
+            if (up) { if (startOpen) closeStart() else openStart() }
+            return true
+        }
+        if (startOpen) return onStartKey(e, down, up)
+        return when (page) {
+            Page.Home -> onHomeKey(e, down, up, first)
+            Page.Widgets -> onWidgetsKey(e, down, up, first)
+            Page.Tools -> onToolsKey(e, down, up, first)
+            Page.Photos -> onPhotosKey(e, down, up, first)
+            Page.Programs -> onProgramsKey(e, down, up, first)
+        }
+    }
+
+    private fun onHomeKey(e: KeyEvent, down: Boolean, up: Boolean, first: Boolean): Boolean {
+        val code = e.keyCode
+        // 1-9 pick the matching tile.
+        if (code in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
+            val i = code - KeyEvent.KEYCODE_1
+            if (first) { focus = i; pressed = i }
+            if (up) {
+                val was = pressed
+                pressed = -1
+                if (was == i && !e.isCanceled) activateTile(i)
+            }
+            return true
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> { if (down && focus >= 3) focus -= 3; return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down && focus <= 5) focus += 3; return true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { if (down && focus % 3 > 0) focus -= 1; return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (down) { if (focus % 3 < 2) focus += 1 else if (first) openWidgets(fromRight = false, row = focus / 3) }
+                return true
+            }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                if (first) pressed = focus
+                if (up) {
+                    val was = pressed
+                    pressed = -1
+                    if (was == focus && !e.isCanceled) activateTile(focus)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_POUND -> { if (up && !e.isCanceled) openTilePicker(focus); return true }
+            KeyEvent.KEYCODE_0 -> return true // free for now
+        }
+        return false
+    }
+
+    /** OK on a widget page: pressed look on key-down, action on key-up. */
+    private fun okKey(e: KeyEvent, first: Boolean, up: Boolean, stop: Int, activate: (Int) -> Unit) {
+        if (first) pressed = stop
+        if (up) {
+            val was = pressed
+            pressed = -1
+            if (was == stop && !e.isCanceled) activate(stop)
+        }
+    }
+
+    private fun isOk(code: Int) =
+        code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+
+    private fun onWidgetsKey(e: KeyEvent, down: Boolean, up: Boolean, first: Boolean): Boolean {
+        val code = e.keyCode
+        val spot = photos.hasFrame(Slot.WidgetsSpot)
+        if (widgetFocus == W_PHOTO && !spot) widgetFocus = W_WEATHER // the frame was moved away
+        val f = widgetFocus
+        val top = f == W_WEATHER || f == W_PHOTO
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (down) widgetFocus = if ((f == W_STEPS || f == W_RADIO) && spot) W_PHOTO else W_WEATHER
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (down) widgetFocus = when (f) {
+                    W_WEATHER -> if (spot) W_PHOTO else W_STEPS
+                    W_PHOTO -> W_STEPS
+                    else -> f
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (down) { if (f == W_RADIO) widgetFocus = W_STEPS else if (first) showPage(Page.Home, true, if (f == W_WEATHER) 0 else 1) }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (down) { if (f == W_STEPS) widgetFocus = W_RADIO else if (first) openTools(false, if (top) 0 else 1) }
+                return true
+            }
+            KeyEvent.KEYCODE_POUND -> { if (up && !e.isCanceled && f == W_PHOTO) frameAction(Slot.WidgetsSpot); return true }
+            KeyEvent.KEYCODE_0 -> return true
+        }
+        if (isOk(code)) { okKey(e, first, up, f, ::activateWidget); return true }
+        if (code in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) return true
+        return false
+    }
+
+    private fun onToolsKey(e: KeyEvent, down: Boolean, up: Boolean, first: Boolean): Boolean {
+        val code = e.keyCode
+        val f = toolFocus
+        // 1–4 press the control panel buttons directly.
+        if (code in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_4) {
+            val stop = code - KeyEvent.KEYCODE_1 + 1
+            if (first) toolFocus = stop
+            okKey(e, first, up, stop, ::activateTool)
+            return true
+        }
+        val spot = photos.hasFrame(Slot.ToolsSpot)
+        if (f == T_PHOTO && !spot) toolFocus = T_NOTES // the frame was moved away
+        val g = toolFocus
+        val top = g == T_NOTES || g == T_PHOTO
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (down) toolFocus = when (g) {
+                    1, 2 -> if (spot) T_PHOTO else T_NOTES
+                    3, 4 -> g - 2
+                    else -> T_NOTES
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (down) toolFocus = when (g) {
+                    T_NOTES -> if (spot) T_PHOTO else 1
+                    T_PHOTO -> 1
+                    1, 2 -> g + 2
+                    else -> g
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (down) {
+                    if (g == 2 || g == 4) toolFocus = g - 1
+                    else if (first) openWidgets(fromRight = true, row = if (top) 0 else 1)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (down) {
+                    if (g == 1 || g == 3) toolFocus = g + 1
+                    else if (first) openPhotos(fromRight = false, row = if (top) 0 else 1)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_POUND -> { if (up && !e.isCanceled && g == T_PHOTO) frameAction(Slot.ToolsSpot); return true }
+            KeyEvent.KEYCODE_0 -> return true
+        }
+        if (isOk(code)) { okKey(e, first, up, g, ::activateTool); return true }
+        if (code in KeyEvent.KEYCODE_5..KeyEvent.KEYCODE_9) return true
+        return false
+    }
+
+    private fun slotOf(stop: Int) = when (stop) {
+        P_WIDE -> Slot.Wide
+        P_SQ1 -> Slot.Square1
+        P_SQ2 -> Slot.Square2
+        else -> null
+    }
+
+    private fun onPhotosKey(e: KeyEvent, down: Boolean, up: Boolean, first: Boolean): Boolean {
+        val code = e.keyCode
+        val f = photoFocus
+        val release = up && !e.isCanceled
+        when (code) {
+            // 4 / 6 flip the wide frame, like the ◀ ▶ arrows on the keypad.
+            KeyEvent.KEYCODE_4 -> { if (release) photos.next(Slot.Wide, -1); return true }
+            KeyEvent.KEYCODE_6 -> { if (release) photos.next(Slot.Wide, +1); return true }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (down) photoFocus = when (f) { P_SQ1, P_SQ2 -> P_WIDE; else -> P_ADD }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (down) photoFocus = when (f) { P_ADD -> P_WIDE; P_WIDE -> P_SQ1; else -> f }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (down) {
+                    if (f == P_SQ2) photoFocus = P_SQ1
+                    else if (first) openTools(fromRight = true, row = if (f == P_SQ1) 1 else 0)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (down) {
+                    if (f == P_SQ1) photoFocus = P_SQ2
+                    else if (first) openPrograms(if (f == P_SQ2) 1 else 0)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_POUND -> { if (release) slotOf(f)?.let(::frameAction); return true }
+        }
+        if (isOk(code)) {
+            okKey(e, first, up, f) { stop ->
+                val slot = slotOf(stop)
+                if (slot == null) pickFavourites() else activateFrame(slot)
+            }
+            return true
+        }
+        if (code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) return true
+        return false
+    }
+
+    private fun onProgramsKey(e: KeyEvent, down: Boolean, up: Boolean, first: Boolean): Boolean {
+        val code = e.keyCode
+        val count = appsOnPage.size
+        if (code in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
+            val i = code - KeyEvent.KEYCODE_1
+            if (i >= count) return true
+            if (first) { appFocus = i; pressed = i }
+            if (up) {
+                val was = pressed
+                pressed = -1
+                if (was == i && !e.isCanceled) launchApp(i)
+            }
+            return true
+        }
+        val col = appFocus % 3
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> { if (down && appFocus >= 3) appFocus -= 3; return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down && appFocus + 3 < count) appFocus += 3; return true }
+            // Edges flip the app page; left on the first page goes back to Home.
+            // Page flips only on the first key-down so a held key doesn't race through the pages.
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (down) { if (col > 0) appFocus -= 1 else if (first) prevAppPage() }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (down) { if (col < 2 && appFocus + 1 < count) appFocus += 1 else if (first) nextAppPage() }
+                return true
+            }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                if (first) pressed = appFocus
+                if (up) {
+                    val was = pressed
+                    pressed = -1
+                    if (was == appFocus && !e.isCanceled) launchApp(appFocus)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_POUND -> { if (up && !e.isCanceled) editApp(appFocus); return true }
+            KeyEvent.KEYCODE_0 -> return true // free for now
+        }
+        return false
+    }
+
+    private fun onCreditsKey(e: KeyEvent, down: Boolean, up: Boolean): Boolean {
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) creditsScroll.dispatchRawDelta(-CREDITS_STEP)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) creditsScroll.dispatchRawDelta(CREDITS_STEP)
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_STAR ->
+                if (up && !e.isCanceled) closeCredits()
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> return false
+        }
+        return true
+    }
+
+    private fun onStartKey(e: KeyEvent, down: Boolean, up: Boolean): Boolean {
+        val n = StartItem.entries.size
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) startFocus = (startFocus - 1 + n) % n
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) startFocus = (startFocus + 1) % n
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                if (up && !e.isCanceled) activateStart(StartItem.entries[startFocus])
+            in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                val i = e.keyCode - KeyEvent.KEYCODE_1
+                if (up && i < n) activateStart(StartItem.entries[i])
+            }
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> return false
+        }
+        return true
+    }
+}

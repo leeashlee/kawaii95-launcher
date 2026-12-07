@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taskbar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav style="width: 100%; height: 52px; box-sizing: border-box; background: {{cream}}; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-family: 'DotGothic16', monospace; font-size: 16px; color: {{ink}}">
+<dc-import name="BevelButton" label="✿ Start" variant="{{startVariant}}" theme="{{theme}}" hint-size="96px,36px"></dc-import>
+<span>{{center}}</span>
+<span style="border: 2px solid {{bevel}}; padding: 3px 8px; background: #FFFFFF">{{right}}</span>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"center":{"editor":"text","default":"OK: open"},"right":{"editor":"text","default":"Back"},"$preview":{"width":448,"height":52}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const PAL = {
+      camp: { ink: '#4A3426', cream: '#FBF5E8', paper: '#FFFFFF', bevel: '#C9B596', sel: '#F2D27A', pressed: '#E8C25A', ring: '#5E7D3E' },
+      girly: { ink: '#5B3A7A', cream: '#FFF3F8', paper: '#FFFFFF', bevel: '#D9B8E6', sel: '#FFD6E7', pressed: '#F7A8C8', ring: '#8A5CC7' }
+    };
+    const P = PAL[this.props.theme ?? 'camp'] || PAL.camp;
+    return {
+      theme: this.props.theme ?? 'camp',
+      startVariant: (this.props.theme ?? 'camp') === 'girly' ? 'pink' : 'sage',
+      ink: P.ink, cream: P.cream, bevel: P.bevel, center: this.props.center ?? 'OK: open', right: this.props.right ?? 'Back' };
+  }
+}
+</script>
+</body>
+</html>

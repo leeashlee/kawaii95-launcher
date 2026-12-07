@@ -1,0 +1,206 @@
+{
+  "note": "Matched by activity (full class name), then package, then label. Unmapped apps get a generic first-letter pixel tile. Copied into the APK at build time.",
+  "apps": [
+    {
+      "label": "Phone",
+      "package": "com.android.dialer",
+      "icon_camp": "assets/icons/cozy/phone.png",
+      "icon_girly": "assets/icons/retro/phone.png",
+      "retro_source": "070-phone-handset"
+    },
+    {
+      "label": "Message",
+      "package": "com.android.mms",
+      "icon_camp": "assets/icons/cozy/messages.png",
+      "icon_girly": "assets/icons/retro/messages.png",
+      "retro_source": "106-chat-heart"
+    },
+    {
+      "label": "Camera",
+      "package": "com.hnlens.camera",
+      "icon_camp": "assets/icons/cozy/camera.png",
+      "icon_girly": "assets/icons/retro/camera.png",
+      "retro_source": "010-camera"
+    },
+    {
+      "label": "Contacts",
+      "package": "com.hnlens.contacts",
+      "icon_camp": "assets/icons/cozy/contacts.png",
+      "icon_girly": "assets/icons/retro/contacts.png",
+      "retro_source": "029-address-book"
+    },
+    {
+      "label": "Clock",
+      "package": "com.hnlens.clock",
+      "icon_camp": "assets/icons/cozy/clock.png",
+      "icon_girly": "assets/icons/retro/clock.png",
+      "retro_source": "030-alarm-clock"
+    },
+    {
+      "label": "Gallery",
+      "package": "com.google.android.apps.photosgo",
+      "icon_camp": "assets/icons/cozy/photos.png",
+      "icon_girly": "assets/icons/retro/photos.png",
+      "retro_source": "020-pictures"
+    },
+    {
+      "label": "Magnifier",
+      "package": "com.hnlens.magnifying",
+      "icon_camp": "assets/icons/cozy/magnifier.png",
+      "icon_girly": "assets/icons/retro/magnifier.png",
+      "retro_source": "016-search"
+    },
+    {
+      "label": "Radio",
+      "package": "com.hnlens.fmradio",
+      "icon_camp": "assets/icons/cozy/radio.png",
+      "icon_girly": "assets/icons/retro/radio.png",
+      "retro_source": "146-cassette-player"
+    },
+    {
+      "label": "Calculator",
+      "package": "com.hnlens.calculator",
+      "icon_camp": "assets/icons/cozy/calculator.png",
+      "icon_girly": "assets/icons/retro/calculator.png",
+      "retro_source": "024-calculator"
+    },
+    {
+      "label": "Pedometer",
+      "package": "com.hnlens.pedometer",
+      "icon_camp": "assets/icons/cozy/pedometer.png",
+      "icon_girly": "assets/icons/retro/pedometer.png",
+      "retro_source": "101-stopwatch"
+    },
+    {
+      "label": "Voice",
+      "package": "com.hnlens.soundrecorder",
+      "icon_camp": "assets/icons/cozy/voice.png",
+      "icon_girly": "assets/icons/retro/voice.png",
+      "retro_source": "075-microphone"
+    },
+    {
+      "label": "Simple",
+      "package": "com.android.settings",
+      "icon_camp": "assets/icons/cozy/simple.png",
+      "icon_girly": "assets/icons/retro/simple.png",
+      "retro_source": "062-control-panel",
+      "activity": "com.android.settings.simplesettings.SimpleSettingsActivity"
+    },
+    {
+      "label": "Mode",
+      "package": "com.hnlens.simplemode",
+      "icon_camp": "assets/icons/cozy/mode-switch.png",
+      "icon_girly": "assets/icons/retro/mode-switch.png",
+      "retro_source": "053-refresh"
+    },
+    {
+      "label": "Settings",
+      "package": "com.android.settings",
+      "icon_camp": "assets/icons/cozy/settings.png",
+      "icon_girly": "assets/icons/retro/settings.png",
+      "retro_source": "018-settings"
+    },
+    {
+      "label": "Play Store",
+      "package": "com.android.vending",
+      "icon_camp": "assets/icons/cozy/play-store.png",
+      "icon_girly": "assets/icons/retro/play-store.png",
+      "retro_source": "077-shopping-bag"
+    },
+    {
+      "label": "Maps",
+      "package": "com.google.android.apps.maps",
+      "icon_camp": "assets/icons/cozy/maps.png",
+      "icon_girly": "assets/icons/retro/maps.png",
+      "retro_source": "115-connected-globe"
+    },
+    {
+      "label": "A. phone",
+      "package": "com.skt.prod.dialer",
+      "icon_camp": "assets/icons/cozy/a-phone.png",
+      "icon_girly": "assets/icons/retro/a-phone.png",
+      "retro_source": "108-telephone"
+    },
+    {
+      "label": "Files",
+      "package": "com.google.android.apps.nbu.files",
+      "icon_camp": "assets/icons/cozy/files.png",
+      "icon_girly": "assets/icons/retro/files.png",
+      "retro_source": "003-folder-open"
+    },
+    {
+      "label": "Find Hub",
+      "package": "com.google.android.apps.adm",
+      "icon_camp": "assets/icons/cozy/find-hub.png",
+      "icon_girly": "assets/icons/retro/find-hub.png",
+      "retro_source": "116-satellite-dish"
+    },
+    {
+      "label": "Aurora",
+      "package": "com.aurora.store",
+      "icon_camp": "assets/icons/cozy/aurora-store.png",
+      "icon_girly": "assets/icons/retro/aurora-store.png",
+      "retro_source": "076-shopping-basket"
+    },
+    {
+      "label": "Brave",
+      "package": "com.brave.browser",
+      "icon_camp": "assets/icons/cozy/brave.png",
+      "icon_girly": "assets/icons/retro/brave.png",
+      "retro_source": "008-internet"
+    },
+    {
+      "label": "Safety",
+      "package": "com.hnlens.safetyfeature",
+      "icon_camp": "assets/icons/cozy/safety.png",
+      "icon_girly": "assets/icons/retro/safety.png",
+      "retro_source": "121-security-shield"
+    },
+    {
+      "label": "WA Biz",
+      "package": "com.whatsapp.w4b",
+      "icon_camp": "assets/icons/cozy/wa-business.png",
+      "icon_girly": "assets/icons/retro/wa-business.png",
+      "retro_source": "107-chat-conversation"
+    },
+    {
+      "label": "TT9",
+      "package": "io.github.sspanak.tt9",
+      "icon_camp": "assets/icons/cozy/tt9.png",
+      "icon_girly": "assets/icons/retro/tt9.png",
+      "retro_source": "025-keyboard"
+    },
+    {
+      "label": "Obsidian",
+      "package": "md.obsidian",
+      "icon_camp": "assets/icons/cozy/obsidian.png",
+      "icon_girly": "assets/icons/retro/obsidian.png",
+      "retro_source": "013-notepad"
+    },
+    {
+      "label": "Signal",
+      "package": "org.thoughtcrime.securesms",
+      "icon_camp": "assets/icons/cozy/signal.png",
+      "icon_girly": "assets/icons/retro/signal.png",
+      "retro_source": "120-message-window"
+    },
+    {
+      "label": "Music",
+      "package": "org.oxycblt.auxio",
+      "icon_camp": "assets/icons/cozy/music.png",
+      "icon_girly": "assets/icons/retro/music.png"
+    },
+    {
+      "label": "Obtainium",
+      "package": "dev.imranr.obtainium",
+      "icon_camp": "assets/icons/cozy/apps.png",
+      "icon_girly": "assets/icons/retro/apps.png"
+    },
+    {
+      "label": "Wallpaper",
+      "package": "com.hnlens.wallpaper",
+      "icon_camp": null,
+      "icon_girly": null
+    }
+  ]
+}

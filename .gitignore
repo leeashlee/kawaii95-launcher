@@ -1,0 +1,12 @@
+# Paid / non-redistributable art: never push
+assets/
+
+# Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+.idea/
+.DS_Store
+.kotlin/

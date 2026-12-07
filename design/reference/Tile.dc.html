@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu tile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<button style="width: 100%; box-sizing: border-box; font-family: 'DotGothic16', monospace; color: {{ink}}; background: {{bg}}; border: 2px solid {{ink}}; box-shadow: {{shadow}}; outline: {{ring}}; outline-offset: 3px; padding: {{pad}}; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; position: relative; min-height: 44px" onClick="{{pick}}" onMouseEnter="{{enter}}" onMouseLeave="{{leave}}" onMouseDown="{{down}}" onMouseUp="{{up}}">
+<span style="position: absolute; top: 3px; left: 5px; font-family: 'VT323', monospace; font-size: 22px; line-height: 1">{{keyNum}}</span>
+<sc-if value="{{hasIcon}}" hint-placeholder-val="{{ true }}">
+<span style="width: 48px; height: 48px; margin-top: 10px; display: flex; align-items: center; justify-content: center"><img src="{{icon}}" alt="" style="width: {{iconW}}; height: {{iconH}}; image-rendering: pixelated"></span>
+</sc-if>
+<sc-if value="{{noIcon}}" hint-placeholder-val="{{ false }}">
+<span aria-hidden="true" style="width: 48px; height: 48px; margin-top: 10px; background: {{cream}}; border: 2px dashed {{bevel}}"></span>
+</sc-if>
+<span style="font-size: 15px">{{label}}</span>
+</button>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"keyNum":{"editor":"text","default":"1"},"label":{"editor":"text","default":"Phone"},"selected":{"editor":"boolean","default":false},"state":{"editor":"enum","options":["live","normal","hover","pressed"],"default":"live"},"icon":{"editor":null},"iconW":{"editor":null},"iconH":{"editor":null},"onPick":{"editor":null},"$preview":{"width":132,"height":112}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { hover: false, down: false }; }
+  renderVals() {
+    const PAL = {
+      camp: { ink: '#4A3426', cream: '#FBF5E8', paper: '#FFFFFF', bevel: '#C9B596', sel: '#F2D27A', pressed: '#E8C25A', ring: '#5E7D3E' },
+      girly: { ink: '#5B3A7A', cream: '#FFF3F8', paper: '#FFFFFF', bevel: '#D9B8E6', sel: '#FFD6E7', pressed: '#F7A8C8', ring: '#8A5CC7' }
+    };
+    const P = PAL[this.props.theme ?? 'camp'] || PAL.camp;
+    const forced = this.props.state ?? 'live';
+    const look = forced !== 'live' ? forced : (this.state.down ? 'pressed' : (this.state.hover ? 'hover' : 'normal'));
+    const sel = this.props.selected ?? false;
+    const pressed = look === 'pressed';
+    const hover = look === 'hover';
+    return {
+      keyNum: this.props.keyNum ?? '1',
+      label: this.props.label ?? 'Phone',
+      icon: this.props.icon || '',
+      iconW: this.props.iconW || '42px',
+      iconH: this.props.iconH || '42px',
+      hasIcon: !!this.props.icon,
+      noIcon: !this.props.icon,
+      ink: P.ink, cream: P.cream, bevel: P.bevel,
+      bg: pressed ? P.pressed : (sel ? P.sel : (hover ? P.cream : P.paper)),
+      shadow: pressed || sel ? 'inset 3px 3px 0 ' + P.bevel + ', inset -2px -2px 0 #FFFFFF' : 'inset -3px -3px 0 ' + P.bevel + ', inset 3px 3px 0 #FFFFFF',
+      pad: pressed ? '9px 3px 5px 5px' : '8px 4px 6px',
+      ring: sel || pressed ? '2px dotted ' + P.ring : (hover ? '2px dashed ' + P.bevel : 'none'),
+      enter: () => this.setState({ hover: true }),
+      leave: () => this.setState({ hover: false, down: false }),
+      down: () => this.setState({ down: true }),
+      up: () => this.setState({ down: false }),
+      pick: () => { if (this.props.onPick) this.props.onPick(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

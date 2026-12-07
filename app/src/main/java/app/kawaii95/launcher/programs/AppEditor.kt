@@ -1,0 +1,146 @@
+package app.kawaii95.launcher.programs
+
+import android.content.Context
+import android.view.KeyEvent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import app.kawaii95.launcher.theme.K95Colors
+import app.kawaii95.launcher.theme.K95Themes
+
+const val PICKER_COLUMNS = 4
+
+/**
+ * The properties window for one app (Programs: `#` or long-press a tile): rename it, pick its icon
+ * from the theme's full pack, or reset it. Changes are saved in [AppOverrides] right away.
+ */
+class AppEditor(
+    app: AppEntry,
+    private val context: Context,
+    private val catalog: AppCatalog,
+    private val theme: () -> K95Colors,
+    private val onClose: () -> Unit,
+) {
+    enum class Mode { Menu, Rename, Icons }
+    enum class Row { Rename, Icon, Reset }
+
+    /** Kept fresh when the app list reloads after a change. */
+    var app by mutableStateOf(app)
+    var mode by mutableStateOf(Mode.Menu)
+        private set
+    var row by mutableIntStateOf(0)
+        private set
+    var name by mutableStateOf(TextFieldValue(""))
+    /** Icons offered in the picker (asset paths), for the current theme. */
+    var icons by mutableStateOf(emptyList<String>())
+        private set
+    var iconFocus by mutableIntStateOf(0)
+        private set
+
+    private val current get() = catalog.overrides.get(app.component) ?: AppOverride()
+
+    fun activate(r: Row) {
+        row = r.ordinal
+        when (r) {
+            Row.Rename -> {
+                name = TextFieldValue(app.label, TextRange(0, app.label.length))
+                mode = Mode.Rename
+            }
+            Row.Icon -> {
+                icons = iconsFor(theme())
+                val now = if (theme().id == "girly") app.iconGirly else app.iconCamp
+                iconFocus = icons.indexOf(now).coerceAtLeast(0)
+                mode = Mode.Icons
+            }
+            Row.Reset -> {
+                catalog.overrides.set(app.component, null)
+                catalog.refresh()
+            }
+        }
+    }
+
+    fun saveName() {
+        val n = name.text.trim()
+        catalog.overrides.set(app.component, current.copy(label = n.ifEmpty { null }.takeIf { n != app.sysLabel }))
+        catalog.refresh()
+        mode = Mode.Menu
+    }
+
+    /**
+     * Sets the icon for the current theme. If the other theme's pack has a file with the same name
+     * (e.g. "camera.png"), that one is used there too, so both themes stay in step.
+     */
+    fun pickIcon(path: String) {
+        val file = path.substringAfterLast('/')
+        val girlyNow = theme().id == "girly"
+        val other = if (girlyNow) K95Themes.Camp else K95Themes.Girly
+        val twin = listOf("${other.iconDir}/$file", "${other.iconDir}-all/$file").firstOrNull { exists(it) }
+        val o = current
+        val next = if (girlyNow) o.copy(girly = path, camp = twin ?: o.camp) else o.copy(camp = path, girly = twin ?: o.girly)
+        catalog.overrides.set(app.component, next)
+        catalog.refresh()
+        mode = Mode.Menu
+    }
+
+    fun cancel() {
+        if (mode == Mode.Menu) onClose() else mode = Mode.Menu
+    }
+
+    /** Returns true when handled. While renaming, typing keys go to the keyboard (TT9) and the text field. */
+    fun onKey(e: KeyEvent, down: Boolean, up: Boolean): Boolean {
+        val code = e.keyCode
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) return false
+        val ok = code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+        when (mode) {
+            Mode.Rename -> {
+                if (code == KeyEvent.KEYCODE_BACK) { if (up && !e.isCanceled) cancel(); return true }
+                if (ok) { if (up && !e.isCanceled) saveName(); return true }
+                return false
+            }
+            Mode.Icons -> {
+                val n = icons.size
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> if (down && iconFocus > 0) iconFocus--
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> if (down && iconFocus < n - 1) iconFocus++
+                    KeyEvent.KEYCODE_DPAD_UP -> if (down) iconFocus = (iconFocus - PICKER_COLUMNS).coerceAtLeast(0)
+                    KeyEvent.KEYCODE_DPAD_DOWN -> if (down) iconFocus = (iconFocus + PICKER_COLUMNS).coerceAtMost(n - 1)
+                    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DEL -> if (up && !e.isCanceled) cancel()
+                    else -> if (ok && up && !e.isCanceled) icons.getOrNull(iconFocus)?.let(::pickIcon)
+                }
+                return true
+            }
+            Mode.Menu -> {
+                val rows = Row.entries
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> if (down) row = (row - 1 + rows.size) % rows.size
+                    KeyEvent.KEYCODE_DPAD_DOWN -> if (down) row = (row + 1) % rows.size
+                    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_STAR ->
+                        if (up && !e.isCanceled) onClose()
+                    in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                        val i = code - KeyEvent.KEYCODE_1
+                        if (up && i < rows.size) activate(rows[i])
+                    }
+                    else -> if (ok && up && !e.isCanceled) activate(rows[row])
+                }
+                return true
+            }
+        }
+    }
+
+    // ---- icon lists -------------------------------------------------------------------------
+
+    private fun list(dir: String) = runCatching { context.assets.list(dir)?.toList() }.getOrNull().orEmpty()
+        .filter { it.endsWith(".png") }.sorted().map { "$dir/$it" }
+
+    private fun exists(path: String) = path.substringAfterLast('/') in list(path.substringBeforeLast('/')).map { it.substringAfterLast('/') }
+
+    /** The theme's hand-picked icons first, then the rest of its full pack (same file names skipped). */
+    private fun iconsFor(t: K95Colors): List<String> {
+        val picked = list(t.iconDir)
+        val names = picked.map { it.substringAfterLast('/') }.toSet()
+        return picked + list("${t.iconDir}-all").filter { it.substringAfterLast('/') !in names }
+    }
+}

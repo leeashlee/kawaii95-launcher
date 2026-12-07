@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kawaii 95 home screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+
+</style>
+</helmet>
+<div style="width: 480px; height: 800px; box-sizing: border-box; position: relative; background-color: {{ground}}; background-image: {{bgImage}}; background-size: {{bgSize}}; background-position: center; font-family: 'DotGothic16', monospace; color: {{ink}}; display: flex; flex-direction: column; padding: 16px; gap: 14px">
+
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}">
+<dc-import name="TitleBar" label="♥ clock.exe" bg="{{bar1}}" theme="{{theme}}" show-buttons="{{ true }}" hint-size="100%,34px"></dc-import>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'VT323', monospace; font-size: 84px; line-height: 0.85; letter-spacing: 1px">10:48</span>
+<span style="font-size: 18px">Mon · Dec 07</span>
+</div>
+<div style="width: 104px; height: 104px; background: {{petBox}}; border: 2px solid {{ink}}; display: flex; align-items: flex-end; justify-content: center"><img src="{{petUrl}}" alt="Pixel pet" style="width: 96px; height: 96px; image-rendering: pixelated"></div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 2px solid {{ink}}; box-shadow: inset -3px -3px 0 {{bevel}}, inset 3px 3px 0 #FFFFFF, 4px 4px 0 {{ink}}; flex-grow: 1; display: flex; flex-direction: column">
+<dc-import name="TitleBar" label="✿ menu" bg="{{bar2}}" theme="{{theme}}" show-buttons="{{ false }}" hint-size="100%,34px"></dc-import>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px; flex-grow: 1">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="9">
+<dc-import name="Tile" key-num="{{t.key}}" label="{{t.label}}" selected="{{t.selected}}" icon="{{t.icon}}" icon-w="{{t.iconW}}" icon-h="{{t.iconH}}" theme="{{theme}}" on-pick="{{t.pick}}" hint-size="100%,112px"></dc-import>
+</sc-for>
+</div>
+</section>
+
+<dc-import name="Taskbar" center="○ ● ○ ○ ○" right="Back" theme="{{theme}}" hint-size="100%,52px"></dc-import>
+
+<sc-for list="{{decos}}" as="d" hint-placeholder-count="0">
+<img src="{{d.url}}" alt="" aria-hidden="true" style="position: absolute; {{d.pos}}; width: {{d.size}}; height: {{d.size}}; pointer-events: none">
+</sc-for>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["camp","girly"],"default":"camp"},"icons":{"editor":"enum","options":["lucid","cozy","retro"],"default":"lucid"},"wallpaper":{"editor":"enum","options":["none","cozy","girly"],"default":"none"},"decorations":{"editor":"boolean","default":false},"pet":{"editor":"enum","options":["cat","cat1","cat2","cat3","dog","dog1","dog2","dog3","dog4","dog5"],"default":"cat1"},"$preview":{"width":480,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 1 }; }
+  renderVals() {
+    const THEMES = {
+      camp: { ink: '#4A3426', ground: '#FBF5E8', dots: '#E6D9BE', bevel: '#C9B596', bar1: '#B9CC92', bar2: '#F2A88E', petBox: '#A9C1DE' },
+      girly: { ink: '#5B3A7A', ground: '#FFF3F8', dots: '#F5D3E4', bevel: '#D9B8E6', bar1: '#F7A8C8', bar2: '#C9B3F5', petBox: '#CDE3FA' }
+    };
+    const ICONS = {"lucid": [{"url": "", "w": "0px", "h": "0px"}, {"url": "/_blob/ae41a0c1ee56c363a6117966a3fc78b0", "w": "42px", "h": "30px"}, {"url": "/_blob/2c18953975bcbfa2de23cc9daccf610c", "w": "48px", "h": "39px"}, {"url": "", "w": "0px", "h": "0px"}, {"url": "/_blob/b28c3da8249c8b71a1a12a62b6e41847", "w": "42px", "h": "36px"}, {"url": "/_blob/c15db8e01bcfd15452eec4ddff823d8c", "w": "24px", "h": "39px"}, {"url": "/_blob/faf1b2caf55007ba7d2314bded7f7871", "w": "30px", "h": "42px"}, {"url": "/_blob/85b8ca96028cdcdcbac564dbf9e3482e", "w": "42px", "h": "42px"}, {"url": "/_blob/2f32f9e0ce9d1a08ab3d86601b172702", "w": "42px", "h": "42px"}], "cozy": [{"url": "/_blob/80b75e2ad6b4873b2b9641f45bcce434", "w": "48px", "h": "48px"}, {"url": "/_blob/da0222000f4407d287520ea4b4a5afc6", "w": "48px", "h": "48px"}, {"url": "/_blob/97d81f81a5fd9d1aa4445fcfa0073301", "w": "48px", "h": "48px"}, {"url": "/_blob/f544478b21218b6a29f23cc840f86681", "w": "48px", "h": "48px"}, {"url": "/_blob/6f3f777cd23c9200e24bf23ce8a790b1", "w": "48px", "h": "48px"}, {"url": "/_blob/199c08453c7e75c17c05aa39f8600ac9", "w": "48px", "h": "48px"}, {"url": "/_blob/cadaa88c3a83163ea439d5c123978b02", "w": "48px", "h": "48px"}, {"url": "/_blob/f4d59a0d6840dc85b4daaa8cb661cab3", "w": "48px", "h": "48px"}, {"url": "/_blob/371e427872a053c2c3871104a67f1d74", "w": "48px", "h": "48px"}], "retro": [{"url": "/_blob/4cbac0548077200759d49cd640885357", "w": "48px", "h": "48px"}, {"url": "/_blob/a65dff2c4cb731ecca2f8156893b0cb4", "w": "48px", "h": "48px"}, {"url": "/_blob/221d3ddd5bf531fee342b10827806f79", "w": "48px", "h": "48px"}, {"url": "/_blob/2b0dabc31c0c40b1973acfad78e68ad2", "w": "48px", "h": "48px"}, {"url": "/_blob/9335099b804d6df04f79c9eeb3072551", "w": "48px", "h": "48px"}, {"url": "/_blob/0bb62555aff8b768a0c6aab4835f0edf", "w": "48px", "h": "48px"}, {"url": "/_blob/a803cd2237c66b4835ff85ff9c93efc1", "w": "48px", "h": "48px"}, {"url": "/_blob/641979d32be7c13ff860fa37a156b201", "w": "48px", "h": "48px"}, {"url": "/_blob/4e649422b9cc1809947c9bff07973fd8", "w": "48px", "h": "48px"}]};
+    const DECO = {"camp": ["/_blob/f1e617e422619dedbdbeeb9e4c3e8e92", "/_blob/a15c76d3382121e34e161acf053055e2", "/_blob/a592d5a7cb0fc7410274e3229972424f"], "girly": ["/_blob/e56f321f5d2ae90ce30ce46b674e6b90", "/_blob/8b69ce511585aabcfa9ed377704ab719", "/_blob/3998e9dfe9d31fda76c179d21c8a5c30"]};
+    const WALL = {"none": "", "cozy": "/_blob/32620c07e3d4ff9c62b654adaa48f7c2", "girly": "/_blob/d9399f5b1f1f057718233c905cfb52f3"};
+    const pets = {"cat": "/_blob/4ac5ab7376a319ec2da1a77260e238e9", "cat1": "/_blob/6a62d48b687b09f72d314758cac30f82", "cat2": "/_blob/1316da338d9efd1ef16f4101450f2be8", "cat3": "/_blob/ab6a989d63da7591adf842f3c317abdf", "dog": "/_blob/4284b54ffcd881ff075027dd5e4ef729", "dog1": "/_blob/9cf1fc96dfb5b1e8728f8c4b2953da11", "dog2": "/_blob/6cff614db028c2923a1d869478c3df06", "dog3": "/_blob/385565c5d4fb41a90a77894429e3f174", "dog4": "/_blob/2d5e36d9800b4a601aea8b0f12186e55", "dog5": "/_blob/9e48d3a577b7f32f0c711a9282fa15d7"};
+    const theme = this.props.theme ?? 'camp';
+    const T = THEMES[theme] || THEMES.camp;
+    const icons = ICONS[this.props.icons ?? 'lucid'] || ICONS.lucid;
+    const wall = WALL[this.props.wallpaper ?? 'none'] || '';
+    const d = DECO[theme] || DECO.camp;
+    const spots = ['left: 2px; top: 146px', 'right: 2px; bottom: 64px', 'left: 214px; top: 0px'];
+    const sizes = ['48px', '56px', '40px'];
+    const names = ['Phone','Messages','Contacts','Camera','Photos','Music','Notes','Settings','Apps'];
+    const sel = this.state.sel;
+    return {
+      theme, ink: T.ink, bevel: T.bevel, bar1: T.bar1, bar2: T.bar2, petBox: T.petBox, ground: T.ground,
+      bgImage: wall ? 'url(' + wall + ')' : 'radial-gradient(' + T.dots + ' 1.5px, transparent 1.5px)',
+      bgSize: wall ? 'cover' : '16px 16px',
+      petUrl: pets[this.props.pet ?? 'cat1'] || pets.cat1,
+      decos: (this.props.decorations ?? false) ? d.map((url, i) => ({ url, pos: spots[i], size: sizes[i] })) : [],
+      tiles: names.map((label, i) => ({ key: String(i + 1), label, icon: icons[i].url, iconW: icons[i].w, iconH: icons[i].h, selected: sel === i + 1, pick: () => this.setState({ sel: i + 1 }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>
