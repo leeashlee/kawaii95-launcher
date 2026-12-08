@@ -3,7 +3,7 @@
 
 Each overlay replaces com.hnlens.app.subdisplay's activity_main layout with the design's window
 (title bar, VT323 clock, pet box, status strip), adds the pixel fonts and the pet, swaps the OEM
-icons for icon-pack pictures and recolours the rest.
+icons for icon-pack pictures and the status glyphs for our own.
 
 Inputs (none of them are committed: OEM files and paid packs):
   K95_TARGET_APK  the phone's ls_app_subdisplay.apk   (default: subdisplay/target/, then ../../)
@@ -11,6 +11,11 @@ Inputs (none of them are committed: OEM files and paid packs):
   K95_RETRO       Retro Girly pack folders, ':'-sep.  (default: ~/Documents/Retro-Girly-Icons-0*-v2)
   assets/         the launcher's imported packs (icons, deco, pets)
 Run: python3 subdisplay/build.py   (needs Pillow and Android build-tools 34)
+
+Status glyphs (battery, SIM, sound, airplane, recorder…) are our own, in the launcher's style
+(glyphs.py), in both builds.
+--public builds the version that may be shared (out/public/kawaii95-subdisplay-magisk-public.zip):
+camp icons come from art-public/ (CC0 Lucid tiles) instead of the personal-use Cozy Bakery pack.
 """
 import glob, os, re, shutil, subprocess, sys, zipfile
 from PIL import Image
@@ -18,7 +23,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from themes import THEMES, LAYOUT
-from icons import ICONS
+from icons import ICONS, PUBLIC_CAMP
+import glyphs
 import layout, targetres
 
 TARGET = "com.hnlens.app.subdisplay"
@@ -26,7 +32,9 @@ SDK = os.path.expanduser(os.environ.get("ANDROID_HOME", "~/Library/Android/sdk")
 BT = os.path.join(SDK, "build-tools", "34.0.0")
 AAPT2, ZIPALIGN, APKSIGNER = (os.path.join(BT, n) for n in ("aapt2", "zipalign", "apksigner"))
 ANDROID_JAR = os.path.join(SDK, "platforms", "android-34", "android.jar")
-OUT = os.path.join(HERE, "out"); WORK = os.path.join(HERE, "work"); KEY = os.path.join(HERE, "k95-overlay.jks")
+PUBLIC = "--public" in sys.argv
+OUT = os.path.join(HERE, "out", "public" if PUBLIC else ""); WORK = os.path.join(HERE, "work", "public" if PUBLIC else "")
+KEY = os.path.join(HERE, "k95-overlay.jks")
 
 
 def first(*paths):
@@ -43,14 +51,6 @@ RETRO = (os.environ.get("K95_RETRO", "").split(":") if os.environ.get("K95_RETRO
          else sorted(glob.glob(os.path.expanduser("~/Documents/Retro-Girly-Icons-0*-v2"))))
 FONTS = {"k95_vt323": "vt323.ttf", "k95_dotgothic16": "dotgothic16.ttf", "k95_pixelify": "pixelify_sans.ttf"}
 
-# OEM vector status glyphs: recoloured, not replaced (no pack has battery levels etc.)
-VECTORS = ["ic_airplane_on", "ic_charging", "ic_emergency_msg", "ic_low_battery", "ic_mute",
-           "ic_no_sim", "ic_record", "ic_record_pause", "ic_small_charge", "ic_vibrate"] + \
-          [f"battery_{n}" for n in (0, 20, 30, 40, 50, 60, 70, 80, 90, 100)] + \
-          [f"charge_battery_{n}" for n in (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)] + \
-          [f"ic_sim_level{n}" for n in range(5)]
-
-
 def run(c):
     subprocess.run(c, check=True)
 
@@ -60,12 +60,6 @@ def w(path, text):
     open(path, "w").write(text)
 
 
-def vec_map(t):
-    return {"#ffffff": t["ink"], "@android:color/white": t["ink"], "#33ffffff": "#33" + t["ink"][1:],
-            "#02f10b": t["good"], "#01f10b": t["good"],
-            "#ff3737": t["accent"], "#ff201c": t["accent"], "#db2222": t["accent"]}
-
-
 def px(n):
     return f"{n / LAYOUT['dp_px']:g}dp"
 
@@ -73,6 +67,20 @@ def px(n):
 def icon_png(key, theme, size, dst):
     """Pack picture -> PNG at exactly `size` device px (drawable-nodpi, so Android never rescales)."""
     _, camp, retro = ICONS[key]
+    if PUBLIC and theme == "camp" and key in PUBLIC_CAMP:
+        # art-public tiles: a 24-cell pixel grid drawn at 4x (96 px), the tile itself in cells 1..22.
+        # Back to 1 px per cell, then crop the transparent edge for the 22 px slots.
+        im = Image.open(os.path.join(REPO, PUBLIC_CAMP[key])).convert("RGBA").resize((24, 24), Image.NEAREST)
+        if size < 24:
+            m = (24 - size) // 2
+            im = im.crop((m, m, m + size, m + size))
+        elif size > 24:
+            k = size // 24
+            big = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            big.alpha_composite(im.resize((24 * k, 24 * k), Image.NEAREST), ((size - 24 * k) // 2,) * 2)
+            im = big
+        im.save(dst)
+        return
     if theme == "girly":
         src = None
         for s in [n for n in (32, 24, 16) if n <= size] or [16]:
@@ -238,13 +246,8 @@ def build_theme(key, dump_res, layout_xml):
     winbtns(t, res + "/drawable-nodpi/k95_winbtns.png")
     for n, (size_key, _, _) in ICONS.items():
         icon_png(n, key, LAYOUT[size_key], f"{res}/drawable-nodpi/{n}.png")
-    m = vec_map(t)
-    src = os.path.join(DECOMPILED, "resources", "res", "drawable")
-    for n in VECTORS:
-        x = open(f"{src}/{n}.xml").read()
-        x = re.sub(r'(android:(?:fill|stroke)Color=")([^"]+)(")',
-                   lambda g: g.group(1) + m.get(g.group(2).lower(), g.group(2)) + g.group(3), x)
-        w(f"{res}/drawable/{n}.xml", x)
+    # status glyphs in the launcher's style (glyphs.py): our own art, in both builds
+    glyphs.write_all(t, res + "/drawable-nodpi", LAYOUT["battery_w"])
 
     own = set()
     for root, _, files in os.walk(res):
@@ -318,7 +321,7 @@ def build_hook():
 
 
 def make_module():
-    z = os.path.join(OUT, "kawaii95-subdisplay-magisk.zip")
+    z = os.path.join(OUT, "kawaii95-subdisplay-magisk-public.zip" if PUBLIC else "kawaii95-subdisplay-magisk.zip")
     if os.path.exists(z):
         os.remove(z)
     mod = os.path.join(HERE, "module")

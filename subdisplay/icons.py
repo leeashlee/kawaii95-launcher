@@ -25,3 +25,20 @@ ICONS = {
     # title bar
     "k95_heart":       ("heart_px",    "assets/icons/lucid/lucid-heart.svg",     "150-heart-shortcut"),
 }
+
+# Public build (build.py --public): camp uses the launcher's public tiles (art-public/, made from
+# the CC0 Lucid glyphs by scripts/MakePublicArt.java) instead of the personal-use Cozy Bakery pack.
+PUBLIC_CAMP = {
+    "ic_call":         "art-public/icons/cozy/phone.png",
+    "ic_miss_call":    "art-public/icons/cozy/a-phone.png",
+    "ic_message":      "art-public/icons/cozy/messages.png",
+    "ic_safe_message": "art-public/icons/cozy/safety.png",
+    "ic_kakaotalk":    "art-public/icons/cozy/wa-business.png",
+    "ic_music":        "art-public/icons/cozy/music.png",
+    "ic_radio":        "art-public/icons/cozy/radio.png",
+    "ic_clock":        "art-public/icons/cozy/clock.png",
+    "ic_timer":        "art-public/icons/cozy-all/lucid-clock.png",
+    "ic_step":         "art-public/icons/cozy/pedometer.png",
+    "ic_missed_call":  "art-public/icons/cozy/a-phone.png",
+    "ic_unread_msg":   "art-public/icons/cozy-all/mail.png",
+}

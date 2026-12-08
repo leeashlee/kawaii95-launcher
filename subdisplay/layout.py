@@ -311,7 +311,9 @@ def build(src, dump_res, t):
                 size = t["battery_icon"] if grp.get(a("id")) == "@id/battery_bar_layout" else t["status_icon"]
                 if c.get(a("tag")) == "binding_8":   # small charging bolt: keep its own size
                     continue
-                c.set(a("layout_width"), px(size, t))
+                # the battery is the launcher's 26 px wide one (glyphs.py), so its slot is wider
+                wide = grp.get(a("id")) == "@id/battery_bar_layout"
+                c.set(a("layout_width"), px(t["battery_w"] if wide else size, t))
                 c.set(a("layout_height"), px(size, t))
                 c.set(a("scaleType"), "fitCenter")
                 c.attrib.pop(a("layout_marginStart"), None)

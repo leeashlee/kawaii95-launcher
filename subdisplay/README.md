@@ -14,9 +14,11 @@ What each overlay replaces:
   count reads before its label).
 - **Music, iPod style**: an art box (the player's icon, or the cover with the hook) beside title and artist. The
   time row (`1:23 [=====   ] -2:10`) stays hidden unless the hook below is on.
-- **App and status icons**: replaced with icon-pack pictures. Camp uses Cozy Bakery and PIXEL
-  ICONS; girly uses Retro Girly at its native 16/24/32 px sizes. The battery, SIM and sound glyphs
-  stay the OEM's vectors, recoloured.
+- **App and status icons**: replaced with icon-pack pictures. Camp uses Cozy Bakery and the
+  Lucid heart; girly uses Retro Girly at its native 16/24/32 px sizes.
+- **Status glyphs** (battery and charging levels, SIM bars, mute, vibrate, airplane, recorder,
+  charging, emergency message): our own pixel art in the style of the launcher's status bar
+  (`glyphs.py`), not the OEM's vectors.
 
 All behaviour stays the OEM app's own code. The overlay changes resources only.
 
@@ -37,8 +39,20 @@ Inputs. None of these are committed: they are OEM files and paid packs.
 - `assets/`: the launcher's imported packs, plus the Retro Girly pack folders in `~/Documents`
   (or set `K95_RETRO`).
 
-Output: `subdisplay/out/kawaii95-subdisplay-magisk.zip`. Don't publish it: it contains the
-paid-pack icons and pets.
+Output: `subdisplay/out/kawaii95-subdisplay-magisk.zip`. Don't publish it: its Camp icons are
+from the personal-use Cozy Bakery pack.
+
+### Public build
+```
+python3 subdisplay/build.py --public
+```
+Output: `subdisplay/out/public/kawaii95-subdisplay-magisk-public.zip`, the one to share. Its
+only difference from the full build: **Camp icons** come from `art-public/` (the launcher's public
+tiles, made from the CC0 Lucid glyphs), not from Cozy Bakery, which is personal use only (see
+`ASSET-LICENSES.md`). Retro Girly, the status glyphs, the pet and the fonts are the same in both. The layout is still generated from
+the OEM's `activity_main`: it must keep every bound view's id, tag and class for the OEM code to
+work, and it carries the OEM's short English labels ("Missed Call", "Low battery"…). Building
+still needs the OEM APK and its jadx output, as above.
 
 How it links (learned on the phone, see `targetres.py`): Android loads an overlay as its own
 package and rewrites every reference inside it. A reference reaches the OEM's resource only when
