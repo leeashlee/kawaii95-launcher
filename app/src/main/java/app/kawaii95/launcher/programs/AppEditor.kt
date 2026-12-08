@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.programs
 
+import app.kawaii95.launcher.components.ArtAssets
 import android.content.Context
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
@@ -132,7 +133,7 @@ class AppEditor(
 
     // ---- icon lists -------------------------------------------------------------------------
 
-    private fun list(dir: String) = runCatching { context.assets.list(dir)?.toList() }.getOrNull().orEmpty()
+    private fun list(dir: String) = ArtAssets.list(context, dir)
         .filter { it.endsWith(".png") }.sorted().map { "$dir/$it" }
 
     private fun exists(path: String) = path.substringAfterLast('/') in list(path.substringBeforeLast('/')).map { it.substringAfterLast('/') }

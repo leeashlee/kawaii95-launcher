@@ -103,9 +103,11 @@ The two builds differ only in which art they pack in:
 | **public** | `./gradlew :app:assemblePublicRelease` | Only art whose license allows shipping it in an app. This is the one to release |
 
 In the public build, Cozy Camp uses pixel tiles made from the CC0 *Lucid Icons* and gingham
-wallpapers, instead of the personal-use Cozy Bakery pack. It has no stickers and no full icon
-library in the icon picker. Retro Girly, the pets and both weather packs are the same as in the
-full build. `app/build.gradle.kts` (`publicArt`) lists what is left out and why.
+wallpapers, instead of the personal-use Cozy Bakery pack, and it has no stickers. Retro Girly,
+the pets and both weather packs are the same as in the full build. Retro Girly's full icon set (for
+the icon picker) is packed encrypted, so it works in the app but can't simply be unzipped from the
+APK. The key is made on the first build in `art-key.properties` (gitignored, never commit it).
+`app/build.gradle.kts` (`publicArt`) lists what is left out or encrypted, and why.
 
 ### Signing
 

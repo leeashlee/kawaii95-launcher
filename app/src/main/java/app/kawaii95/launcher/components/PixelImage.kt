@@ -45,13 +45,13 @@ object AssetBitmaps {
             val opts = BitmapFactory.Options()
             if (minSide > 0) {
                 opts.inJustDecodeBounds = true
-                context.assets.open(path).use { BitmapFactory.decodeStream(it, null, opts) }
+                ArtAssets.open(context, path).use { BitmapFactory.decodeStream(it, null, opts) }
                 var sample = 1
                 while (minOf(opts.outWidth, opts.outHeight) / (sample * 2) >= minSide) sample *= 2
                 opts.inJustDecodeBounds = false
                 opts.inSampleSize = sample
             }
-            context.assets.open(path).use { BitmapFactory.decodeStream(it, null, opts) }
+            ArtAssets.open(context, path).use { BitmapFactory.decodeStream(it, null, opts) }
         }.getOrNull() ?: return null
         return bmp.asImageBitmap().also { cache.put(key, it) }
     }
@@ -112,7 +112,7 @@ object AssetGifs {
      */
     fun get(context: Context, path: String): GifFrames? = cache.getOrPut(path) {
         runCatching {
-            val bytes = context.assets.open(path).use { it.readBytes() }
+            val bytes = ArtAssets.open(context, path).use { it.readBytes() }
             val movie = Movie.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
             val w = movie.width().coerceAtLeast(1)
             val h = movie.height().coerceAtLeast(1)

@@ -1,10 +1,28 @@
+import java.io.File
+import java.security.SecureRandom
+import java.util.Base64
 import java.util.Properties
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Key for the art the public build ships encrypted (PublicArt below): made once at random and
+// kept in art-key.properties at the repo root (gitignored, never commit it). The app decrypts the
+// icons in memory (components/ArtAssets.kt), so they can't simply be unzipped from the APK.
+val artKey: String = rootProject.file("art-key.properties").let { f ->
+    if (!f.exists()) {
+        val k = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        f.writeText("# Encrypts Retro Girly's full icon set in the public APK. Never commit.\nartKey=" +
+            Base64.getEncoder().encodeToString(k) + "\n")
+    }
+    Properties().apply { f.inputStream().use { load(it) } }.getProperty("artKey")
 }
 
 android {
@@ -15,8 +33,8 @@ android {
         applicationId = "app.kawaii95.launcher"
         minSdk = 29
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.3.2"
     }
 
     // Release key for the public build, read from keystore.properties at the repo root (gitignored,
@@ -49,6 +67,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     // Two builds that differ only in the art packed in (see ASSET-LICENSES.md):
     //  - full:   everything in the repo-root assets/ folder. Personal installs only, never publish.
@@ -61,10 +80,12 @@ android {
             // Personal installs only (the APK holds paid art), so the debug key is fine and
             // `adb install -r` can switch between debug and release builds.
             signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("String", "ART_KEY", "\"\"")
         }
         create("public") {
             dimension = "art"
             signingConfig = releaseKey ?: signingConfigs.getByName("debug")
+            buildConfigField("String", "ART_KEY", "\"$artKey\"")
         }
     }
     sourceSets {
@@ -105,16 +126,26 @@ abstract class PublicArt : DefaultTask() {
     @get:InputDirectory abstract val privateArt: DirectoryProperty
     @get:InputDirectory abstract val publicArt: DirectoryProperty
     @get:Input abstract val excluded: ListProperty<String>
-    /** Single files to keep from excluded folders (a few icons the app itself uses). */
-    @get:Input abstract val kept: ListProperty<String>
+    /** Folders shipped encrypted (AES-GCM, `name.png` -> `name.png.k95`), see artKey above. */
+    @get:Input abstract val encrypted: ListProperty<String>
+    @get:Input abstract val key: Property<String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
     @get:Inject abstract val fs: FileSystemOperations
     @TaskAction fun copy() {
         fs.sync {
             from(privateArt) { exclude(excluded.get()) }
-            from(privateArt) { include(kept.get()) }
             from(publicArt)
             into(outputDir)
+        }
+        val k = SecretKeySpec(Base64.getDecoder().decode(key.get()), "AES")
+        val random = SecureRandom()
+        for (dir in encrypted.get()) {
+            outputDir.get().dir(dir).asFile.listFiles { f -> f.name.endsWith(".png") }?.forEach { f ->
+                val iv = ByteArray(12).also { random.nextBytes(it) }
+                val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, k, GCMParameterSpec(128, iv)) }
+                File(f.path + ".k95").writeBytes(iv + c.doFinal(f.readBytes()))
+                f.delete()
+            }
         }
     }
 }
@@ -127,13 +158,11 @@ val publicArt = tasks.register<PublicArt>("publicArt") {
         "photos-sample/cozy/**", "widgets/**",
         // PIXEL ICONS set (stickers): personal use only.
         "deco/**",
-        // Retro Girly: finished projects may ship its art, but not "the standalone asset library",
-        // and the icon picker's folder is the whole pack.
-        "icons/retro-all/**",
     ))
-    // The three Retro Girly icons programs/AppRoles.kt uses for mail, calendar and browser apps:
-    // icons the finished app shows, not the library.
-    kept.set(listOf("icons/retro-all/mail.png", "icons/retro-all/calendar.png", "icons/retro-all/internet.png"))
+    // Retro Girly: finished projects may ship its art, but not "the standalone asset library". The
+    // icon picker's folder is the whole pack, so it is shipped encrypted, usable only in the app.
+    encrypted.set(listOf("icons/retro-all"))
+    key.set(artKey)
 }
 androidComponents {
     onVariants { variant ->
