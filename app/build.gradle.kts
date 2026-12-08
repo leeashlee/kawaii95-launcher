@@ -1,3 +1,4 @@
+import java.util.Properties
 import javax.inject.Inject
 
 plugins {
@@ -18,14 +19,25 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release key for the public build, read from keystore.properties at the repo root (gitignored,
+    // never commit it). See README › Signing. Without that file the public build uses the debug key.
+    val keystoreProps = rootProject.file("keystore.properties")
+    val releaseKey = if (keystoreProps.exists()) {
+        val p = Properties().apply { keystoreProps.inputStream().use { load(it) } }
+        signingConfigs.create("release") {
+            storeFile = file(p.getProperty("storeFile").replaceFirst("~", System.getProperty("user.home")))
+            storePassword = p.getProperty("storePassword")
+            keyAlias = p.getProperty("keyAlias")
+            keyPassword = p.getProperty("keyPassword") ?: p.getProperty("storePassword")
+        }
+    } else null
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Personal installs only (the APK holds paid art, see ASSET-LICENSES.md), so the
-            // debug key is fine and `adb install -r` can switch between debug and release builds.
-            signingConfig = signingConfigs.getByName("debug")
+            // Signing is set per flavor below.
         }
     }
     compileOptions {
@@ -44,8 +56,16 @@ android {
     //            Lucid tiles and gingham wallpapers for Cozy Camp, made by scripts/MakePublicArt.java).
     flavorDimensions += "art"
     productFlavors {
-        create("full") { dimension = "art" }
-        create("public") { dimension = "art" }
+        create("full") {
+            dimension = "art"
+            // Personal installs only (the APK holds paid art), so the debug key is fine and
+            // `adb install -r` can switch between debug and release builds.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        create("public") {
+            dimension = "art"
+            signingConfig = releaseKey ?: signingConfigs.getByName("debug")
+        }
     }
     sourceSets {
         getByName("full") {

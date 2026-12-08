@@ -91,6 +91,34 @@ wallpapers, instead of the personal-use Cozy Bakery pack. It has no stickers and
 library in the icon picker. Retro Girly, the pets and both weather packs are the same as in the
 full build. `app/build.gradle.kts` (`publicArt`) lists what is left out and why.
 
+### Signing
+
+Android only installs an update if it is signed with the same key as the version already on
+the phone. The public build therefore needs its own release key, kept safe forever. The full
+build stays on the debug key.
+
+1. Make the key once, outside the repo. `keytool` asks for a password; pick a strong one and
+   save it in your password manager. The certificate inside every APK shows the `-dname` text,
+   so it uses the app's name and not yours.
+   ```bash
+   mkdir -p ~/keys && keytool -genkeypair -v -keystore ~/keys/kawaii95-release.jks -storetype PKCS12 -alias kawaii95 -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Kawaii 95"
+   ```
+2. Create `keystore.properties` at the repo root. It is gitignored: never commit it.
+   ```properties
+   storeFile=~/keys/kawaii95-release.jks
+   keyAlias=kawaii95
+   storePassword=<your password>
+   ```
+3. Back up `kawaii95-release.jks` and the password somewhere other than this computer. If either
+   is lost, people with the app can't update it without uninstalling it first.
+
+`./gradlew :app:assemblePublicRelease` then signs with that key. Without `keystore.properties`,
+the public build falls back to the debug key.
+
+Because the two builds use different keys, the public APK won't install over the full one.
+To try the public build on your own phone, uninstall the full build first. Uninstalling removes
+the launcher's settings and speed dial.
+
 ### The art isn't in this repo
 
 The icons, wallpapers, pets, stickers and weather icons come from purchased packs that can't be

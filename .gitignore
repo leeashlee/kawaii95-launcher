@@ -5,6 +5,10 @@ assets/
 .gradle/
 build/
 local.properties
+# Release signing (README › Signing): never commit
+keystore.properties
+*.jks
+*.keystore
 *.apk
 *.aab
 .idea/
