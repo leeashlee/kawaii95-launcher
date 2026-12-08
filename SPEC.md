@@ -27,8 +27,8 @@
 
 ## Navigation
 - **Pages,** switched with D-pad left/right on the edges (or swipe):
-  `Dial · Home (default) · Widgets · Tools · Photos · Programs`
-  Pages that aren't built yet are skipped: right now it is Home · Widgets · Tools · Photos · Programs.
+  `Home (default) · Dial · Widgets · Tools · Photos · Programs`
+  (Dial moved right of Home on 2026-12-08, so Programs stays one press left of Home.)
   **The pages form a ring** (owner's request, 2026-12-07: apps must be one press from Home): left
   on Home goes to Programs (its first app page), right on Programs' last app page goes back to Home,
   and the slide goes the short way round. Swipes and the taskbar wrap the same way.
@@ -37,27 +37,41 @@
 - Edges keep the row: D-pad right on Home's right column lands on the window in that row of the
   next page, and so on in both directions.
 - Changing page slides the windows sideways (~220 ms); the status strip and taskbar stay put.
-  Flipping Programs' app pages slides the same way.
+  Flipping Programs' app pages and Dial's grid pages slides the same way.
 - Keys **1–9** activate the matching tile/slot on pages that have a 3×3 grid.
 - D-pad up/down/left/right moves focus. **OK** activates.
 - **Back** closes the open window or menu; otherwise it goes one page back toward Home (Photos,
-  Tools, Widgets, Home; Programs is next to Home, so from any app page it goes straight Home). The Home key always jumps straight to Home.
+  Tools, Widgets, Dial, Home; Programs is next to Home, so from any app page it goes straight Home). The Home key always jumps straight to Home.
   Long-press Back does nothing (never exits the launcher).
 - `#` and `*` are free for actions (see Dial). Confirm them with the M0 key tester.
 
 ## Pages
 
-### 1. Dial (`☎ dial.exe`)
+### 1. Dial (`☎ dial.exe`, `dial/`; right of Home)
+Built from the Quick Dial starter's logic (store, caller, picker, hold timing), drawn in Compose.
 - An LCD-style header: "Speed dial · 01–09 of 99".
-- A 3×3 grid showing 9 slots per page, 11 pages, slots 01–99. ◀ prev / next ▶ page through.
-- **Slot 01 = Voicemail** (call the carrier voicemail number; make it editable).
-- An empty slot shows a dashed "+" box. OK or `#` on an empty slot opens the contact picker
-  (`ACTION_PICK` with `ContactsContract`) and stores the contact lookup URI.
-- An assigned slot shows the contact's name and photo (or initials in a pixel box).
-- **Holding a number key on any page calls that slot**, like classic speed dial.
-  Two-digit slots: type the digits, then hold the last one. Calls need `CALL_PHONE`.
-  Fall back to `ACTION_DIAL` if that permission is denied.
+- A 3×3 grid showing 9 slots per page, 11 pages, slots 01–99. ◀ prev / next ▶ (or the D-pad
+  edges, or a swipe) page through; past page 1 is Home, past page 11 is Widgets.
+- **Slot 01 is a normal contact** (owner's choice, 2026-12-08: no voicemail slot).
+- An empty slot shows a dashed "+" box. OK, a tap, `#` or a long-press opens the system picker
+  for **one phone number** (`ACTION_PICK` on `Phone.CONTENT_URI`, no permission needed).
+  Fallback, only if that picker is missing or its answer can't be read: pick a contact, ask for
+  `READ_CONTACTS`, then choose among its numbers. Saved in SharedPreferences `quick_dial`
+  (name, number, lookup key, label). With READ_CONTACTS granted, renamed contacts update on resume.
+- An assigned slot shows the contact's name and its initial in a pixel box. OK opens
+  1 Call now · 2 Change contact… · 3 Clear slot.
+- **Hold a number key on any page to call a slot** (`HoldDial`). A quick tap still does the page's
+  own thing at once (Home tiles stay instant):
+  - hold 4 (500 ms) → a "☎ 4_" chip; within 1.5 s **tap 2** → call slot 42 (hold 2, tap 0 → 20);
+    **OK** or waiting → call slot 04; **Back/Clear** → cancel; any other key cancels and acts.
+  - hold 0 → the dialer with "+".
+  - an empty slot jumps to it on the Dial page ("OK adds a contact").
+  Calls use `ACTION_CALL` with `CALL_PHONE` (asked the first time); if it's denied, `ACTION_DIAL`
+  with the number filled in.
+- The green Call key can't be used: the OEM always opens its dialer (see Keymap).
 - No emergency button (the owner doesn't want one).
+- To check on the phone: whether the picker ever asks for READ_CONTACTS (if never, drop it from
+  the manifest), and tune the 1.5 s second-digit window.
 
 ### 2. Home
 - `♥ clock.exe` window: a big VT323 clock, the date, and the **pixel pet** (animated GIF,
@@ -218,7 +232,6 @@ a typed city, or my location), Units (°C/°F), Step goal (3000–15000; ◀ ▶
 (step counter, brightness, silent mode: shows each one's state, OK opens the system page),
 Key tester, Home app…, Credits.
 Home: `#` or a long-press on a tile opens the app list for that tile directly.
-Still to come: voicemail number.
 
 ## Keymap (measured with the M0 key tester, 2026-12-07)
 The phone has **no soft keys**. The top row has Recents · Home · Back, and four shortcut keys

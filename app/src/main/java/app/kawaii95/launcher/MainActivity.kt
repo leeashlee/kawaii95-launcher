@@ -24,6 +24,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
+import android.view.HapticFeedbackConstants
+import app.kawaii95.launcher.dial.Caller
+import app.kawaii95.launcher.dial.ContactPicker
 import app.kawaii95.launcher.home.openHomeSettings
 import app.kawaii95.launcher.theme.K95Theme
 import app.kawaii95.launcher.ui.KeyLog
@@ -83,6 +86,18 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this, "No file picker on this phone", Toast.LENGTH_SHORT).show()
             }
         }
+        // Speed dial: calling (asks CALL_PHONE once) and the contact picker.
+        val caller = Caller(this)
+        val picker = ContactPicker(
+            this,
+            onPicked = state::onContactPicked,
+            onFailed = { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() },
+            chooseNumber = state::chooseNumber,
+        )
+        state.callNumber = caller::call
+        state.openDialer = caller::openDialer
+        state.pickContact = picker::pick
+        state.haptic = { window.decorView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
         KeyLog.event("onCreate")
         logConfig("start", resources.configuration)
 
@@ -171,6 +186,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         // Leaving the launcher (an app opened, screen off): drop any half-pressed tile.
         state.closeStart()
+        state.holdDial.reset()
         super.onStop()
     }
 

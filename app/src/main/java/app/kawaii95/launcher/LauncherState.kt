@@ -11,6 +11,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.kawaii95.launcher.dial.DIAL_PAGES
+import app.kawaii95.launcher.dial.DialMenu
+import app.kawaii95.launcher.dial.HoldDial
+import app.kawaii95.launcher.dial.PickedNumber
+import app.kawaii95.launcher.dial.SpeedDialEntry
+import app.kawaii95.launcher.dial.SpeedDialStore
+import app.kawaii95.launcher.dial.firstSlotOf
 import app.kawaii95.launcher.home.DefaultHomeTiles
 import app.kawaii95.launcher.home.TileSpec
 import app.kawaii95.launcher.home.TileTarget
@@ -30,18 +37,21 @@ import app.kawaii95.launcher.widgets.ControlPanel
 import app.kawaii95.launcher.widgets.NotesRepo
 import app.kawaii95.launcher.widgets.StepCounter
 import app.kawaii95.launcher.widgets.WeatherRepo
+import android.content.pm.PackageManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class Screen { Home, KeyTester }
 
 /**
- * Launcher pages, left to right (SPEC › Navigation). Only pages that exist are listed (Dial and
- * Photos join later); the taskbar dots, back/next buttons and slide direction follow this order.
+ * Launcher pages, left to right (SPEC › Navigation); the taskbar dots, back/next buttons and slide direction follow this order.
  * [label] is the status strip's page label; [showTime] is off where a clock window shows it.
  */
 enum class Page(val label: String, val showTime: Boolean) {
     Home("♥ kawaii95", showTime = false),
+    Dial("☎ dial", showTime = true),
     Widgets("☁ widgets", showTime = true),
     Tools("⚙ tools", showTime = true),
     Photos("✿ photos", showTime = true),
@@ -99,6 +109,29 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     /** Opens the system folder picker for notes.exe (set by MainActivity). */
     var pickNotesFolder: () -> Unit = {}
+
+    // ---- speed dial (set by MainActivity: they need the activity's result launchers) ----
+    var callNumber: (String) -> Unit = {}
+    var openDialer: (String) -> Unit = {}
+    var pickContact: (slot: Int) -> Unit = {}
+    var haptic: () -> Unit = {}
+
+    val speedDial by lazy { SpeedDialStore(context) }
+    /** Dial page: which grid page (0..10) and the focused slot on it (0..8). */
+    var dialPage by mutableIntStateOf(0)
+        private set
+    var dialFocus by mutableIntStateOf(0)
+        private set
+    /** Menu over the Dial page (assigned slot, or "which number?"). */
+    var dialMenu by mutableStateOf<DialMenu?>(null)
+        private set
+    /** Hold a digit on any page to call a slot. */
+    val holdDial = HoldDial(
+        scope,
+        onHold = { pressed = -1; haptic() },
+        onCall = ::callSlot,
+        onPlus = { openDialer("+") },
+    )
 
     val theme get() = K95Themes.byId(settings.themeId)
     var screen by mutableStateOf(Screen.Home)
@@ -172,6 +205,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         editor = null
         settingsPanel = null
         frameMenu = null
+        dialMenu = null
+        holdDial.reset()
         pressed = -1
     }
 
@@ -216,6 +251,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         if (stepsLazy.isInitialized()) steps.recheck()
         if (controlsLazy.isInitialized()) controls.refresh()
         settingsPanel?.refresh()
+        refreshDialNames()
     }
 
     /** After the location permission dialog: fetch the weather for here right away. */
@@ -304,6 +340,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         startOpen = false
         when (p) {
             Page.Home -> { goHome(); focus = row * 3 + if (fromRight) 2 else 0 }
+            Page.Dial -> openDial(fromRight, row)
             Page.Widgets -> openWidgets(fromRight, row)
             Page.Tools -> openTools(fromRight, row)
             Page.Photos -> openPhotos(fromRight, row)
@@ -393,7 +430,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         }
     }
 
-    /** Back key: one page toward Home (Photos, Tools, Widgets, Home). Programs is next to Home, so straight there. */
+    /** Back key: one page toward Home (Photos, Tools, Widgets, Dial, Home). Programs is next to Home, so straight there. */
     private fun stepBack() {
         when (page) {
             Page.Home -> goHome()
@@ -406,7 +443,118 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     fun swipe(forward: Boolean) {
         when (page) {
             Page.Programs -> if (forward) nextAppPage() else prevAppPage()
+            Page.Dial -> if (forward) nextDialPage() else prevDialPage()
             else -> if (forward) nextPage() else prevPage()
+        }
+    }
+
+    // ---- speed dial ----------------------------------------------------------------------------
+
+    /** Dial page, always its first grid page, keeping the focused row. */
+    private fun openDial(fromRight: Boolean, row: Int) {
+        page = Page.Dial
+        pressed = -1
+        dialPage = 0
+        dialFocus = row * 3 + if (fromRight) 2 else 0
+    }
+
+    /** Next grid page; from the last one, on to Widgets. */
+    fun nextDialPage(row: Int = dialFocus / 3) {
+        pressed = -1
+        if (dialPage >= DIAL_PAGES - 1) {
+            openWidgets(fromRight = false, row = row)
+            return
+        }
+        dialPage++
+        dialFocus = row * 3
+    }
+
+    /** Previous grid page; from the first one, back to Home. */
+    fun prevDialPage(row: Int = dialFocus / 3) {
+        pressed = -1
+        if (dialPage == 0) {
+            showPage(Page.Home, fromRight = true, row = row)
+            return
+        }
+        dialPage--
+        dialFocus = row * 3 + 2
+    }
+
+    private fun slotAt(i: Int) = firstSlotOf(dialPage) + i
+
+    /** OK or a tap: an empty slot opens the contact picker, an assigned one its menu. */
+    fun activateDialSlot(i: Int) {
+        dialFocus = i
+        val slot = slotAt(i)
+        val entry = speedDial[slot] ?: return pickContact(slot)
+        dialMenu = DialMenu(
+            title = "☎ slot %02d".format(slot),
+            message = listOfNotNull(entry.name, listOfNotNull(entry.label, entry.number).joinToString("  ")).joinToString("\n"),
+            rows = listOf("Call now", "Change contact…", "Clear slot"),
+            onChoose = { choice ->
+                when (choice) {
+                    0 -> callSlot(slot)
+                    1 -> pickContact(slot)
+                    2 -> { speedDial.clear(slot); toast("Slot %02d cleared".format(slot)) }
+                }
+            },
+            onClose = { dialMenu = null },
+        )
+    }
+
+    /** `#` or a long-press: pick a contact for the slot straight away. */
+    fun assignDialSlot(i: Int) {
+        dialFocus = i
+        pressed = -1
+        pickContact(slotAt(i))
+    }
+
+    /** The contact picker's answer. */
+    fun onContactPicked(slot: Int, picked: PickedNumber) {
+        speedDial.set(SpeedDialEntry(slot, picked.name, picked.number, picked.lookupKey, picked.label))
+        showDialSlot(slot)
+    }
+
+    /** The picker's fallback: a contact with several numbers. */
+    fun chooseNumber(name: String, numbers: List<PickedNumber>, done: (PickedNumber?) -> Unit) {
+        dialMenu = DialMenu(
+            title = "☎ which number?",
+            message = name,
+            rows = numbers.map { listOfNotNull(it.label, it.number).joinToString("  ") },
+            onChoose = { done(numbers[it]) },
+            onClose = { dialMenu = null },
+            onCancel = { done(null) },
+        )
+    }
+
+    /** Calls [slot] (from a hold or the menu); an empty slot shows it on the Dial page instead. */
+    private fun callSlot(slot: Int) {
+        val entry = speedDial[slot]
+        if (entry == null) {
+            showDialSlot(slot)
+            toast("Slot %02d is empty · OK adds a contact".format(slot))
+            return
+        }
+        toast("Calling ${entry.name}…")
+        callNumber(entry.number)
+    }
+
+    /** Jumps to the Dial page with [slot] focused. */
+    private fun showDialSlot(slot: Int) {
+        screen = Screen.Home
+        startOpen = false
+        pressed = -1
+        page = Page.Dial
+        dialPage = (slot - 1) / 9
+        dialFocus = (slot - 1) % 9
+    }
+
+    /** Renamed contacts get their new name, but only if READ_CONTACTS was already granted. */
+    private fun refreshDialNames() {
+        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
+        scope.launch {
+            val names = withContext(Dispatchers.IO) { runCatching { speedDial.freshNames(context) }.getOrNull() }
+            if (!names.isNullOrEmpty()) speedDial.applyNames(names)
         }
     }
 
@@ -512,7 +660,10 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         editor?.let { return it.onKey(e, down, up) }
         settingsPanel?.let { return it.onKey(e, down, up) }
         frameMenu?.let { return it.onKey(e, down, up) }
+        dialMenu?.let { return it.onKey(e, down, up) }
         if (creditsOpen) return onCreditsKey(e, down, up)
+        // Holding a digit calls a speed-dial slot; a quick tap goes on to the page as usual.
+        if (!startOpen && holdDial.onKey(e)) return true
         // Back / clear: close the menu, otherwise step one page back toward Home. Never leave the launcher.
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_DEL) {
             if (up && !e.isCanceled) {
@@ -527,6 +678,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         if (startOpen) return onStartKey(e, down, up)
         return when (page) {
             Page.Home -> onHomeKey(e, down, up, first)
+            Page.Dial -> onDialKey(e, down, up, first)
             Page.Widgets -> onWidgetsKey(e, down, up, first)
             Page.Tools -> onToolsKey(e, down, up, first)
             Page.Photos -> onPhotosKey(e, down, up, first)
@@ -555,7 +707,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 return true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (down) { if (focus % 3 < 2) focus += 1 else if (first) openWidgets(fromRight = false, row = focus / 3) }
+                if (down) { if (focus % 3 < 2) focus += 1 else if (first) openDial(fromRight = false, row = focus / 3) }
                 return true
             }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
@@ -586,6 +738,34 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     private fun isOk(code: Int) =
         code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
 
+    private fun onDialKey(e: KeyEvent, down: Boolean, up: Boolean, first: Boolean): Boolean {
+        val code = e.keyCode
+        if (code in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
+            val i = code - KeyEvent.KEYCODE_1
+            if (first) dialFocus = i
+            okKey(e, first, up, i, ::activateDialSlot)
+            return true
+        }
+        val col = dialFocus % 3
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> { if (down && dialFocus >= 3) dialFocus -= 3; return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down && dialFocus <= 5) dialFocus += 3; return true }
+            // Edges flip the grid page; past the first and last, on to Home and Widgets.
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (down) { if (col > 0) dialFocus -= 1 else if (first) prevDialPage() }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (down) { if (col < 2) dialFocus += 1 else if (first) nextDialPage() }
+                return true
+            }
+            KeyEvent.KEYCODE_POUND -> { if (up && !e.isCanceled) assignDialSlot(dialFocus); return true }
+            KeyEvent.KEYCODE_0 -> return true
+        }
+        if (isOk(code)) { okKey(e, first, up, dialFocus, ::activateDialSlot); return true }
+        return false
+    }
+
     private fun onWidgetsKey(e: KeyEvent, down: Boolean, up: Boolean, first: Boolean): Boolean {
         val code = e.keyCode
         val spot = photos.hasFrame(Slot.WidgetsSpot)
@@ -606,7 +786,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (down) { if (f == W_RADIO) widgetFocus = W_STEPS else if (first) showPage(Page.Home, true, if (f == W_WEATHER) 0 else 1) }
+                if (down) { if (f == W_RADIO) widgetFocus = W_STEPS else if (first) openDial(fromRight = true, row = if (top) 0 else 1) }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {

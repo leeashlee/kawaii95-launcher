@@ -70,6 +70,7 @@ fun BoxScope.TaskbarDeco(state: LauncherState) {
     val t = LocalK95.current
     val path = when (state.page) {
         Page.Home -> t.decorations.getOrNull(1)
+        Page.Dial -> null // no stickers picked for Dial yet
         Page.Widgets -> t.widgetDecorations.getOrNull(1)
         Page.Tools -> t.toolDecorations.getOrNull(1)
         Page.Photos -> t.photoDecorations.getOrNull(1)

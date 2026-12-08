@@ -29,6 +29,9 @@ import app.kawaii95.launcher.components.CoverAssetImage
 import app.kawaii95.launcher.components.MenuRow
 import app.kawaii95.launcher.components.Taskbar
 import app.kawaii95.launcher.credits.CreditsWindow
+import app.kawaii95.launcher.dial.DialContent
+import app.kawaii95.launcher.dial.DialMenuWindow
+import app.kawaii95.launcher.dial.HoldChip
 import app.kawaii95.launcher.programs.AppEditorWindow
 import app.kawaii95.launcher.components.cached
 import app.kawaii95.launcher.components.Win95Window
@@ -56,13 +59,15 @@ fun LauncherRoot(state: LauncherState) {
         state.editor?.let { AppEditorWindow(it) }
         state.settingsPanel?.let { SettingsWindow(it) }
         state.frameMenu?.let { FrameMenuWindow(it) }
+        state.dialMenu?.let { DialMenuWindow(it) }
+        state.holdDial.pending.takeIf { it.isNotEmpty() }?.let { HoldChip(it) }
     }
 }
 
 private const val SWIPE_PX = 80f
 private const val SLIDE_MS = 220
 
-/** What the content area shows: a launcher page, and for Programs which page of apps. */
+/** What the content area shows: a launcher page, and for Programs / Dial which of its sub-pages. */
 private data class PageKey(val page: Page, val appPage: Int) {
     /** Left-to-right position, so a slide knows its direction. */
     val pos get() = page.ordinal * 1000 + appPage
@@ -85,7 +90,14 @@ private fun PageFrame(state: LauncherState) {
             verticalArrangement = Arrangement.spacedBy(K95Size.WINDOW_GAP.px),
         ) {
             AnimatedContent(
-                targetState = PageKey(state.page, if (state.page == Page.Programs) state.appPage else 0),
+                targetState = PageKey(
+                    state.page,
+                    when (state.page) {
+                        Page.Programs -> state.appPage
+                        Page.Dial -> state.dialPage
+                        else -> 0
+                    },
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -123,6 +135,7 @@ private fun PageFrame(state: LauncherState) {
                 ) {
                     when (key.page) {
                         Page.Home -> HomeContent(state)
+                        Page.Dial -> DialContent(state, key.appPage)
                         Page.Widgets -> WidgetsContent(state)
                         Page.Tools -> ToolsContent(state)
                         Page.Photos -> PhotosContent(state)

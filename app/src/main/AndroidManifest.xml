@@ -20,6 +20,14 @@
          start the lock skin when the screen turns off. Granted by the user in the system page. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- dial.exe: holding a digit calls a speed-dial slot (asked the first time; if denied, the
+         dialer opens with the number filled in instead). -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- dial.exe fallback only: asked only if this phone's contacts app can't hand over one picked
+         number on its own. If granted, renamed contacts also show their new name. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <!-- A launcher must see every launchable app (Android 11+ package visibility). -->
     <queries>
         <intent>
