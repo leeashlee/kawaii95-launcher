@@ -151,7 +151,7 @@ private fun MenuWindow(state: LauncherState, modifier: Modifier) {
                         Tile(
                             keyNum = "${i + 1}",
                             label = app?.label ?: spec.label,
-                            selected = state.focus == i,
+                            selected = state.pageFocused && state.focus == i,
                             pressed = state.pressed == i,
                             onClick = { state.activateTile(i) },
                             onLongClick = { state.openTilePicker(i) },

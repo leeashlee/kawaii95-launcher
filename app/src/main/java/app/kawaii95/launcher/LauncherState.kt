@@ -82,6 +82,11 @@ const val P_WIDE = 1
 const val P_SQ1 = 2
 const val P_SQ2 = 3
 
+/** Taskbar buttons, when D-pad down from a page's bottom row moves the focus there. */
+const val TB_START = 0
+const val TB_BACK = 1
+const val TB_NEXT = 2
+
 /** Start menu rows, top to bottom. */
 enum class StartItem { Settings, Theme, Credits, HomeApp }
 
@@ -162,6 +167,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     var startOpen by mutableStateOf(false)
         private set
+
+    /** Focused taskbar button ([TB_START], [TB_BACK], [TB_NEXT]), or -1 while the page has the focus. */
+    var taskbarFocus by mutableIntStateOf(-1)
+        private set
+    val pageFocused get() = taskbarFocus < 0
     var startFocus by mutableIntStateOf(0)
         private set
 
@@ -207,6 +217,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         frameMenu = null
         dialMenu = null
         holdDial.reset()
+        taskbarFocus = -1
         pressed = -1
     }
 
@@ -667,7 +678,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         // Back / clear: close the menu, otherwise step one page back toward Home. Never leave the launcher.
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_DEL) {
             if (up && !e.isCanceled) {
-                if (startOpen) closeStart() else stepBack()
+                when {
+                    startOpen -> closeStart()
+                    taskbarFocus >= 0 -> taskbarFocus = -1
+                    else -> stepBack()
+                }
             }
             return true
         }
@@ -676,6 +691,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             return true
         }
         if (startOpen) return onStartKey(e, down, up)
+        if (taskbarFocus >= 0 && onTaskbarKey(e, down, up)) return true
         return when (page) {
             Page.Home -> onHomeKey(e, down, up, first)
             Page.Dial -> onDialKey(e, down, up, first)
@@ -701,7 +717,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         }
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> { if (down && focus >= 3) focus -= 3; return true }
-            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down && focus <= 5) focus += 3; return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) { if (focus <= 5) focus += 3 else if (first) enterTaskbar() }; return true }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (down) { if (focus % 3 > 0) focus -= 1 else if (first) openPrograms(focus / 3, fromRight = true) }
                 return true
@@ -749,7 +765,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         val col = dialFocus % 3
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> { if (down && dialFocus >= 3) dialFocus -= 3; return true }
-            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down && dialFocus <= 5) dialFocus += 3; return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) { if (dialFocus <= 5) dialFocus += 3 else if (first) enterTaskbar() }; return true }
             // Edges flip the grid page; past the first and last, on to Home and Widgets.
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (down) { if (col > 0) dialFocus -= 1 else if (first) prevDialPage() }
@@ -778,10 +794,10 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 return true
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (down) widgetFocus = when (f) {
-                    W_WEATHER -> if (spot) W_PHOTO else W_STEPS
-                    W_PHOTO -> W_STEPS
-                    else -> f
+                if (down) when (f) {
+                    W_WEATHER -> widgetFocus = if (spot) W_PHOTO else W_STEPS
+                    W_PHOTO -> widgetFocus = W_STEPS
+                    else -> if (first) enterTaskbar()
                 }
                 return true
             }
@@ -825,11 +841,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 return true
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (down) toolFocus = when (g) {
-                    T_NOTES -> if (spot) T_PHOTO else 1
-                    T_PHOTO -> 1
-                    1, 2 -> g + 2
-                    else -> g
+                if (down) when (g) {
+                    T_NOTES -> toolFocus = if (spot) T_PHOTO else 1
+                    T_PHOTO -> toolFocus = 1
+                    1, 2 -> toolFocus = g + 2
+                    else -> if (first) enterTaskbar()
                 }
                 return true
             }
@@ -875,7 +891,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 return true
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (down) photoFocus = when (f) { P_ADD -> P_WIDE; P_WIDE -> P_SQ1; else -> f }
+                if (down) when (f) { P_ADD -> photoFocus = P_WIDE; P_WIDE -> photoFocus = P_SQ1; else -> if (first) enterTaskbar() }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -922,7 +938,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         val col = appFocus % 3
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> { if (down && appFocus >= 3) appFocus -= 3; return true }
-            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down && appFocus + 3 < count) appFocus += 3; return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) { if (appFocus + 3 < count) appFocus += 3 else if (first) enterTaskbar() }; return true }
             // Edges flip the app page; left on the first page goes to Photos, right on the last round to Home.
             // Page flips only on the first key-down so a held key doesn't race through the pages.
             KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -956,6 +972,39 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_STAR ->
                 if (up && !e.isCanceled) closeCredits()
             KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> return false
+        }
+        return true
+    }
+
+    /** D-pad down from a page's bottom row: the focus moves onto the taskbar's "next" button. */
+    private fun enterTaskbar() {
+        pressed = -1
+        taskbarFocus = TB_NEXT
+    }
+
+    /**
+     * Keys while a taskbar button has the focus: left/right pick Start · back · next, OK presses it
+     * (the focus stays, so OK again keeps flipping pages), up goes back into the page. Any other
+     * key hands the focus back to the page and does its usual thing there (returns false).
+     */
+    private fun onTaskbarKey(e: KeyEvent, down: Boolean, up: Boolean): Boolean {
+        val release = up && !e.isCanceled
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (down && taskbarFocus > TB_START) taskbarFocus--
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (down && taskbarFocus < TB_NEXT) taskbarFocus++
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) taskbarFocus = -1
+            KeyEvent.KEYCODE_DPAD_DOWN -> {}
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                if (release) when (taskbarFocus) {
+                    TB_START -> openStart()
+                    TB_BACK -> prevPage()
+                    TB_NEXT -> nextPage()
+                }
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> return false
+            else -> {
+                taskbarFocus = -1
+                return false
+            }
         }
         return true
     }

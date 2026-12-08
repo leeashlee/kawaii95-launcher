@@ -40,6 +40,11 @@
   Flipping Programs' app pages and Dial's grid pages slides the same way.
 - Keys **1–9** activate the matching tile/slot on pages that have a 3×3 grid.
 - D-pad up/down/left/right moves focus. **OK** activates.
+- **Down from a page's bottom row moves onto the taskbar** (owner's request, 2026-12-08), landing on
+  **next**. Left/right pick ✿ Start · back · next, OK presses it and the focus stays there (so OK
+  again keeps flipping pages), up goes back into the page, Back leaves the taskbar. Any other key
+  hands the focus back to the page and does its usual thing. The page hides its own focus ring
+  meanwhile.
 - **Back** closes the open window or menu; otherwise it goes one page back toward Home (Photos,
   Tools, Widgets, Dial, Home; Programs is next to Home, so from any app page it goes straight Home). The Home key always jumps straight to Home.
   Long-press Back does nothing (never exits the launcher).

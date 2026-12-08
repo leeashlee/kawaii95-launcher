@@ -50,7 +50,7 @@ fun firstSlotOf(dialPage: Int) = dialPage * 9 + 1
 @Composable
 fun ColumnScope.DialContent(state: LauncherState, dialPage: Int) {
     val t = LocalK95.current
-    val current = dialPage == state.dialPage
+    val current = dialPage == state.dialPage && state.pageFocused
     val first = firstSlotOf(dialPage)
     val entries = state.speedDial.entries
     Win95Window("☎ dial.exe", t.bar1, showButtons = true, modifier = Modifier.weight(1f).fillMaxWidth()) {

@@ -161,7 +161,7 @@ fun PhotoFrame(
 fun ColumnScope.PhotosContent(state: LauncherState) {
     val t = LocalK95.current
     val store = state.photos
-    val current = state.page == Page.Photos
+    val current = state.page == Page.Photos && state.pageFocused
     val focus = if (current) state.photoFocus else -1
     WhileStarted(state.settings.photosTree) { store.loadFolder() }
 

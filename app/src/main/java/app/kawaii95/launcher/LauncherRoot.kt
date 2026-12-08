@@ -151,6 +151,7 @@ private fun PageFrame(state: LauncherState) {
                     onStart = { if (state.startOpen) state.closeStart() else state.openStart() },
                     onBack = state::prevPage,
                     onNext = state::nextPage,
+                    focus = state.taskbarFocus,
                     modifier = Modifier.cached(),
                 )
                 TaskbarDeco(state)

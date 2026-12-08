@@ -101,7 +101,7 @@ private fun ThemeIcon(name: String, sizePx: Int) {
 @Composable
 fun ColumnScope.WidgetsContent(state: LauncherState) {
     val t = LocalK95.current
-    val current = state.page == app.kawaii95.launcher.Page.Widgets
+    val current = state.page == app.kawaii95.launcher.Page.Widgets && state.pageFocused
     WhileStarted(Unit) { state.weather.refresh() }
     WhileStarted(state.steps.permitted) { state.steps.watch() }
 
@@ -257,7 +257,7 @@ private fun RadioWindow(state: LauncherState, focused: Boolean, compact: Boolean
 @Composable
 fun ColumnScope.ToolsContent(state: LauncherState) {
     val t = LocalK95.current
-    val current = state.page == app.kawaii95.launcher.Page.Tools
+    val current = state.page == app.kawaii95.launcher.Page.Tools && state.pageFocused
     WhileStarted(state.settings.notesTree) { state.notes.load() }
     WhileStarted(Unit) { state.controls.watch() }
 

@@ -41,7 +41,7 @@ import app.kawaii95.launcher.util.px
 fun ColumnScope.ProgramsContent(state: LauncherState, appPage: Int) {
     val t = LocalK95.current
     val onPage = state.appsOn(appPage)
-    val current = appPage == state.appPage
+    val current = appPage == state.appPage && state.pageFocused
     Box(Modifier.weight(1f)) {
     Win95Window("⌂ program manager", t.bar1, showButtons = true, modifier = Modifier.fillMaxSize()) {
         Column(

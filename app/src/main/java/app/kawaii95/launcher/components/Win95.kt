@@ -249,6 +249,7 @@ fun Tile(
 /**
  * Taskbar pinned to the bottom: ✿ Start | page dots | back / next.
  * Each button only shows when there is a page on that side ([onBack] / [onNext] null = none).
+ * [focus] is the button the D-pad is on (0 Start, 1 back, 2 next), or -1.
  */
 @Composable
 fun Taskbar(
@@ -259,6 +260,7 @@ fun Taskbar(
     onBack: (() -> Unit)?,
     onNext: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    focus: Int = -1,
 ) {
     val t = LocalK95.current
     Row(
@@ -270,7 +272,7 @@ fun Taskbar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.px),
     ) {
-        BevelButton("✿ Start", startFocused, onStart)
+        BevelButton("✿ Start", startFocused || focus == 0, onStart)
         Row(
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(8.px, Alignment.CenterHorizontally),
@@ -279,8 +281,8 @@ fun Taskbar(
                 PixelGrid(if (i == pageIndex) DOT_ON else DOT_OFF, t.ink, t.ink, scale = 2)
             }
         }
-        onBack?.let { TaskbarButton("back", it) }
-        onNext?.let { TaskbarButton("next", it) }
+        onBack?.let { TaskbarButton("back", focus == 1, it) }
+        onNext?.let { TaskbarButton("next", focus == 2, it) }
     }
 }
 
@@ -289,11 +291,12 @@ private val DOT_ON = listOf("..###..", ".#####.", "#######", "#######", "#######
 private val DOT_OFF = listOf("..###..", ".#...#.", "#.....#", "#.....#", "#.....#", ".#...#.", "..###..")
 
 @Composable
-private fun TaskbarButton(label: String, onClick: () -> Unit) {
+private fun TaskbarButton(label: String, focused: Boolean, onClick: () -> Unit) {
     val t = LocalK95.current
     Box(
         Modifier
-            .win95Box(t.paper, t.bevel, t.bevel, bevel = 0)
+            .dottedRing(focused, t.ring, offset = 2)
+            .win95Box(if (focused) t.selected else t.paper, if (focused) t.ink else t.bevel, t.bevel, bevel = 0)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.px, vertical = 5.px),
     ) {
