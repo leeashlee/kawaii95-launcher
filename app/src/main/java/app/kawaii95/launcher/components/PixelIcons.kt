@@ -7,10 +7,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import app.kawaii95.launcher.util.px
+import app.kawaii95.launcher.util.ScreenScale
+import app.kawaii95.launcher.util.artPx
 
 /**
- * A tiny icon drawn from a text grid, [scale] screen px per pixel.
+ * A tiny icon drawn from a text grid, [scale] design px per pixel (see ScreenScale.artScale).
  * '.' = empty, '#' = always on, a digit = on when [lit] (digit) is true (used for signal levels).
  */
 @Composable
@@ -24,8 +25,8 @@ fun PixelGrid(
 ) {
     val w = grid.maxOf { it.length }
     val h = grid.size
-    Canvas(modifier.size((w * scale).px, (h * scale).px)) {
-        val p = scale.toFloat()
+    Canvas(modifier.size(w.artPx(scale), h.artPx(scale))) {
+        val p = ScreenScale.artScale(scale).toFloat()
         grid.forEachIndexed { y, row ->
             row.forEachIndexed { x, c ->
                 val color = when {

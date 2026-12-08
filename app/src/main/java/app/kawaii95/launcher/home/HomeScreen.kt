@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.home
 
+import app.kawaii95.launcher.util.ScreenScale
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -102,27 +103,32 @@ internal fun ClockWindow(pet: String, title: String = "♥ clock.exe") {
     }
     val dateFmt = remember { SimpleDateFormat("EEE · MMM dd", Locale.US) }
 
+    val compact = ScreenScale.compact
     Win95Window(title, t.bar1, showButtons = true) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 18.px, end = 18.px, top = 14.px, bottom = 16.px),
+                .padding(start = 18.px, end = 18.px, top = if (compact) 8.px else 14.px, bottom = if (compact) 8.px else 16.px),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(Modifier.cached(), verticalArrangement = Arrangement.spacedBy(4.px)) {
                 BasicText(
                     timeFmt.format(Date(now)),
-                    style = k95Text(K95Fonts.numbers, K95Size.CLOCK_HOME, t.ink, lineHeightPx = 92),
+                    style = if (compact) {
+                        k95Text(K95Fonts.numbers, K95Size.Compact.CLOCK_HOME, t.ink, lineHeightPx = K95Size.Compact.CLOCK_LINE)
+                    } else {
+                        k95Text(K95Fonts.numbers, K95Size.CLOCK_HOME, t.ink, lineHeightPx = 92)
+                    },
                 )
                 BasicText(dateFmt.format(Date(now)), style = k95Text(K95Fonts.body, K95Size.BODY, t.ink))
             }
             Box(
                 Modifier
-                    .size(K95Size.PET_BOX.px)
+                    .size((if (compact) K95Size.Compact.PET_BOX else K95Size.PET_BOX).px)
                     .win95Box(t.sky, t.ink, t.sky, bevel = 0),
             ) {
-                PixelGif("pets/$pet-idle.gif", scale = 3, modifier = Modifier.fillMaxSize().padding(bottom = 2.px))
+                PixelGif("pets/$pet-idle.gif", scale = if (compact) K95Size.Compact.PET_SCALE else 3, modifier = Modifier.fillMaxSize().padding(bottom = 2.px))
             }
         }
     }
@@ -136,8 +142,8 @@ private fun MenuWindow(state: LauncherState, modifier: Modifier) {
             Modifier
                 .fillMaxSize()
                 .cached()
-                .padding(14.px),
-            verticalArrangement = Arrangement.spacedBy(K95Size.TILE_GAP.px),
+                .padding(if (ScreenScale.compact) 8.px else 14.px),
+            verticalArrangement = Arrangement.spacedBy((if (ScreenScale.compact) 6 else K95Size.TILE_GAP).px),
         ) {
             for (row in 0 until 3) {
                 Row(

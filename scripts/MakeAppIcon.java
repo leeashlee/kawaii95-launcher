@@ -1,6 +1,8 @@
 // Builds the launcher's adaptive app icon from the Retro Girly "computer" icon (purchased pack).
 // Output goes to assets/app-icon/res (gitignored: the art must not be redistributed).
 // Run: source scripts/env.sh && java scripts/MakeAppIcon.java <path to 001-computer.png (256 px)>
+// Or:  java scripts/MakeAppIcon.java --legacy [res dir]   rebuilds only the Android 5–7 icons
+//      (mipmap-*/ic_launcher.png) from the adaptive layers already in assets/app-icon/res.
 import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -13,6 +15,13 @@ public class MakeAppIcon {
     static final Color SHADOW = new Color(0xD9739E); // girly bar1_shade
 
     public static void main(String[] a) throws Exception {
+        if (a[0].equals("--legacy")) {
+            File out = new File(a.length > 1 ? a[1] : "assets/app-icon/res");
+            File master = new File(out, "mipmap-xxxhdpi");
+            writeLegacy(ImageIO.read(new File(master, "ic_launcher_background.png")),
+                    ImageIO.read(new File(master, "ic_launcher_foreground.png")), out);
+            return;
+        }
         BufferedImage art = ImageIO.read(new File(a[0]));
         File out = new File(a.length > 1 ? a[1] : "assets/app-icon/res");
 
@@ -50,8 +59,12 @@ public class MakeAppIcon {
             write(fg, size[i], new File(dir, "ic_launcher_foreground.png"));
             write(mono, size[i], new File(dir, "ic_launcher_monochrome.png"));
         }
-        File any = new File(out, "mipmap-anydpi");
+        writeLegacy(bg, fg, out);
+        // Adaptive icons need Android 8 (API 26); older phones use the legacy PNGs.
+        File any = new File(out, "mipmap-anydpi-v26");
         any.mkdirs();
+        new File(new File(out, "mipmap-anydpi"), "ic_launcher.xml").delete();
+        new File(out, "mipmap-anydpi").delete();
         String xml = """
             <?xml version="1.0" encoding="utf-8"?>
             <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -67,6 +80,39 @@ public class MakeAppIcon {
         p.setClip(new java.awt.geom.RoundRectangle2D.Float(36, 36, 360, 360, 120, 120));
         p.drawImage(bg, 0, 0, null); p.drawImage(fg, 0, 0, null); p.dispose();
         ImageIO.write(prev, "png", new File(out.getParentFile(), "preview.png"));
+    }
+
+    /**
+     * Android 5–7 icons: the adaptive icon's visible 72 dp middle (background + foreground), as a
+     * rounded square, at 48 dp per density.
+     */
+    static void writeLegacy(BufferedImage bg, BufferedImage fg, File out) throws Exception {
+        int inset = MASTER / 6, side = MASTER - 2 * inset; // 72 of 108 dp
+        BufferedImage flat = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = flat.createGraphics();
+        g.setClip(new java.awt.geom.RoundRectangle2D.Float(0, 0, side, side, side / 4f, side / 4f));
+        g.drawImage(bg, -inset, -inset, null);
+        g.drawImage(fg, -inset, -inset, null);
+        g.dispose();
+        String[] dens = {"mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"};
+        int[] size = {48, 72, 96, 144, 192};
+        for (int i = 0; i < dens.length; i++) {
+            File dir = new File(out, "mipmap-" + dens[i]);
+            dir.mkdirs();
+            BufferedImage dst = new BufferedImage(size[i], size[i], BufferedImage.TYPE_INT_ARGB);
+            Graphics2D d = dst.createGraphics();
+            d.drawImage(flat.getScaledInstance(size[i], size[i], Image.SCALE_AREA_AVERAGING), 0, 0, null);
+            d.dispose();
+            ImageIO.write(dst, "png", new File(dir, "ic_launcher.png"));
+        }
+        File any = new File(out, "mipmap-anydpi");
+        File any26 = new File(out, "mipmap-anydpi-v26");
+        if (new File(any, "ic_launcher.xml").exists()) {
+            any26.mkdirs();
+            java.nio.file.Files.move(new File(any, "ic_launcher.xml").toPath(), new File(any26, "ic_launcher.xml").toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            any.delete();
+        }
     }
 
     static void write(BufferedImage src, int size, File f) throws Exception {

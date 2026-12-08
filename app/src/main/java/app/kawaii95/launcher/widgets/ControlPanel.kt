@@ -1,6 +1,9 @@
 package app.kawaii95.launcher.widgets
 
-import android.app.NotificationManager
+import app.kawaii95.launcher.util.atLeastM
+import app.kawaii95.launcher.util.canWriteSettings
+import app.kawaii95.launcher.util.hasDndAccess
+import app.kawaii95.launcher.util.service
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -25,13 +28,13 @@ enum class Control { Flash, Zoom, Sound, Brightness }
  * ⚙ control panel: flashlight, magnifier app, ringer mode, screen brightness.
  * Flashlight and ringer need no permission. Silent mode needs Do Not Disturb access, and
  * brightness needs "Modify system settings"; without them the button opens the system page.
+ * The flashlight needs Android 6+ (camera2 torch mode); older phones get "No flashlight".
  */
 class ControlPanel(private val context: Context) {
-    private val cameras = context.getSystemService(CameraManager::class.java)
-    private val audio = context.getSystemService(AudioManager::class.java)
-    private val notifications = context.getSystemService(NotificationManager::class.java)
+    private val cameras = context.service<CameraManager>()
+    private val audio = context.service<AudioManager>()
 
-    private val torchId: String? = runCatching {
+    private val torchId: String? = if (!atLeastM) null else runCatching {
         cameras.cameraIdList.firstOrNull {
             cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         }
@@ -46,6 +49,10 @@ class ControlPanel(private val context: Context) {
 
     /** Keeps the torch state in step (another app or the quick settings can switch it too). */
     suspend fun watch() {
+        if (!atLeastM) {
+            refresh()
+            return awaitCancellation()
+        }
         val cb = object : CameraManager.TorchCallback() {
             override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                 if (cameraId == torchId) torchOn = enabled
@@ -86,6 +93,7 @@ class ControlPanel(private val context: Context) {
         when (c) {
             Control.Flash -> {
                 val id = torchId ?: return toast("No flashlight")
+                if (!atLeastM) return
                 runCatching { cameras.setTorchMode(id, !torchOn) }.onFailure { toast("Flashlight is busy") }
             }
             Control.Zoom -> launch(
@@ -99,7 +107,7 @@ class ControlPanel(private val context: Context) {
 
     /** Ring → vibrate → silent (only with Do Not Disturb access) → ring. */
     private fun cycleRinger() {
-        val canSilence = notifications.isNotificationPolicyAccessGranted
+        val canSilence = context.hasDndAccess()
         val next = when (audio.ringerMode) {
             AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_VIBRATE
             AudioManager.RINGER_MODE_VIBRATE -> if (canSilence) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_NORMAL
@@ -110,7 +118,7 @@ class ControlPanel(private val context: Context) {
     }
 
     private fun cycleBrightness() {
-        if (!Settings.System.canWrite(context)) {
+        if (!context.canWriteSettings()) {
             toast("Allow \"Modify system settings\" for Kawaii 95")
             launch(
                 Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")),

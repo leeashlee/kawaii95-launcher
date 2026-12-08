@@ -1,5 +1,7 @@
 package app.kawaii95.launcher.widgets
 
+import app.kawaii95.launcher.util.GEAR
+import app.kawaii95.launcher.util.ScreenScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -117,7 +119,7 @@ fun ColumnScope.WidgetsContent(state: LauncherState) {
         horizontalArrangement = Arrangement.spacedBy(K95Size.WINDOW_GAP.px),
     ) {
         // A photo frame on this page leaves less room: smaller pet and icon.
-        val compact = state.photos.hasFrame(Slot.WidgetsSpot)
+        val compact = state.photos.hasFrame(Slot.WidgetsSpot) || ScreenScale.compact
         StepsWindow(state, current && state.widgetFocus == W_STEPS, compact, Modifier.weight(1f).fillMaxHeight())
         RadioWindow(state, current && state.widgetFocus == W_RADIO, compact, Modifier.weight(1f).fillMaxHeight())
     }
@@ -322,7 +324,7 @@ private fun NotesWindow(state: LauncherState, focused: Boolean, modifier: Modifi
 @Composable
 private fun ControlPanelWindow(state: LauncherState, focus: Int) {
     val t = LocalK95.current
-    Win95Window("⚙ control panel", t.bar1) {
+    Win95Window("$GEAR control panel", t.bar1) {
         Column(
             Modifier.fillMaxWidth().padding(14.px),
             verticalArrangement = Arrangement.spacedBy(K95Size.TILE_GAP.px),

@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.widgets
 
+import app.kawaii95.launcher.util.service
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -9,6 +10,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +22,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import javax.net.ssl.HttpsURLConnection
+import app.kawaii95.launcher.util.Tls
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
@@ -36,7 +40,7 @@ data class WeatherNow(val tempC: Double, val code: Int, val isDay: Boolean, val 
  * weather refreshes and rounded to about 1 km before it is sent.
  */
 class WeatherRepo(private val context: Context, private val settings: Settings) {
-    private val locations = context.getSystemService(LocationManager::class.java)
+    private val locations = context.service<LocationManager>()
 
     private val cache = context.getSharedPreferences("k95_weather", Context.MODE_PRIVATE)
 
@@ -160,7 +164,10 @@ class WeatherRepo(private val context: Context, private val settings: Settings) 
                 val cancel = CancellationSignal()
                 cont.invokeOnCancellation { cancel.cancel() }
                 runCatching {
-                    locations.getCurrentLocation(live, cancel, ContextCompat.getMainExecutor(context)) { cont.resume(it) }
+                    // The compat call works on every Android (the platform one needs 11).
+                    LocationManagerCompat.getCurrentLocation(
+                        locations, live, cancel, ContextCompat.getMainExecutor(context),
+                    ) { cont.resume(it) }
                 }.onFailure { cont.resume(null) }
             }
         }
@@ -168,6 +175,7 @@ class WeatherRepo(private val context: Context, private val settings: Settings) 
 
     private fun getJson(url: String): JSONObject {
         val c = URL(url).openConnection() as HttpURLConnection
+        if (c is HttpsURLConnection) c.sslSocketFactory = Tls.socketFactory(context)
         c.connectTimeout = 10_000
         c.readTimeout = 10_000
         c.setRequestProperty("User-Agent", "Kawaii95Launcher")

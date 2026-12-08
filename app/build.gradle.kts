@@ -31,10 +31,10 @@ android {
 
     defaultConfig {
         applicationId = "app.kawaii95.launcher"
-        minSdk = 29
+        minSdk = 21 // Android 5.0: older flip phones and keitai (see README › Other phones)
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.3.2"
+        versionCode = 6
+        versionName = "0.4.0"
     }
 
     // Release key for the public build, read from keystore.properties at the repo root (gitignored,
@@ -177,6 +177,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.exifinterface) // photo rotation on Android 5–8 (no ImageDecoder)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)

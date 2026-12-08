@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 5–7 icon (adaptive icons need 8+, see mipmap-anydpi-v26): the adaptive icon's
+     visible 72 dp middle as a 48 dp rounded square. Same heart as ic_launcher_public_fg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="72" android:viewportHeight="72">
+    <path android:fillColor="#FFD6E7" android:pathData="M9,0h54a9,9 0 0 1 9,9v54a9,9 0 0 1 -9,9h-54a9,9 0 0 1 -9,-9v-54a9,9 0 0 1 9,-9z" />
+    <group android:translateX="-18" android:translateY="-18">
+        <path android:fillColor="#D9739E" android:pathData="M33,30h12v6h-12zM63,30h12v6h-12zM27,36h24v6h-24zM57,36h24v6h-24zM27,42h54v6h-54zM27,48h54v6h-54zM33,54h42v6h-42zM39,60h30v6h-30zM45,66h18v6h-18zM51,72h6v6h-6z" />
+    </group>
+</vector>

@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Kawaii95" parent="Theme.Kawaii95.Base">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

@@ -1,5 +1,7 @@
 package app.kawaii95.launcher
 
+import android.view.WindowManager
+import android.os.Build
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -25,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import android.view.HapticFeedbackConstants
+import app.kawaii95.launcher.util.ScreenScale
 import app.kawaii95.launcher.dial.Caller
 import app.kawaii95.launcher.dial.ContactPicker
 import app.kawaii95.launcher.home.openHomeSettings
@@ -51,6 +54,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
+        ScreenScale.init(this)
         super.onCreate(savedInstanceState)
         state = LauncherState(this, lifecycleScope)
         // notes.exe: the system folder picker (the launcher has no storage permission of its own).
@@ -120,6 +124,7 @@ class MainActivity : ComponentActivity() {
                     Screen.KeyTester -> KeyTesterScreen(
                         onOpenHomeSettings = { openHomeSettings(this) },
                         onClear = KeyLog::clear,
+                        onShare = ::shareKeyLog,
                         onClose = { state.goHome() },
                     )
                 }
@@ -137,6 +142,21 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.statusBars())
         }
+        // Android 5–10: "hidden" is forgotten when the keyboard closes; the window flag sticks.
+        // The shade still pulls down from the top edge.
+        if (Build.VERSION.SDK_INT < 30) {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
+    }
+
+    /** Hands the key log to an app the user picks (SMS, mail…). Nothing is sent by the launcher. */
+    private fun shareKeyLog() {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "Kawaii 95 key log")
+            .putExtra(Intent.EXTRA_TEXT, KeyLog.report(this))
+        runCatching { startActivity(Intent.createChooser(send, "Share key log")) }
     }
 
     override fun onDestroy() {
@@ -147,6 +167,8 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (state.screen == Screen.KeyTester) {
             KeyLog.key(event)
+            // Hold BACK (CLR): share the log, for phones without a touchscreen.
+            if (event.keyCode == KeyEvent.KEYCODE_BACK && event.isLongPress) shareKeyLog()
             return true
         }
         return state.onKey(event) || super.dispatchKeyEvent(event)

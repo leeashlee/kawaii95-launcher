@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.os.Build
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.LruCache
@@ -179,14 +180,21 @@ class PhotoStore(private val context: Context, private val settings: Settings) {
         val added = withContext(Dispatchers.IO) {
             uris.mapNotNull { uri ->
                 runCatching {
-                    val src = ImageDecoder.createSource(context.contentResolver, uri)
-                    val bmp = ImageDecoder.decodeBitmap(src) { d, info, _ ->
-                        d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        val long = max(info.size.width, info.size.height)
+                    val fit = { w: Int, h: Int ->
+                        val long = max(w, h)
                         if (long > MAX_SIDE) {
                             val f = MAX_SIDE.toFloat() / long
-                            d.setTargetSize((info.size.width * f).toInt(), (info.size.height * f).toInt())
+                            (w * f).toInt() to (h * f).toInt()
+                        } else null
+                    }
+                    val bmp = if (Build.VERSION.SDK_INT >= 28) {
+                        val src = ImageDecoder.createSource(context.contentResolver, uri)
+                        ImageDecoder.decodeBitmap(src) { d, info, _ ->
+                            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                            fit(info.size.width, info.size.height)?.let { (w, h) -> d.setTargetSize(w, h) }
                         }
+                    } else {
+                        decodeLegacy({ context.contentResolver.openInputStream(uri)!! }, fit)!!
                     }
                     val id = UUID.randomUUID().toString().take(12)
                     File(dir, "$id.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
@@ -293,18 +301,65 @@ object PhotoBitmaps {
         cached(ref, w, h)?.let { return it }
         val bmp = withContext(Dispatchers.IO) {
             runCatching {
-                val src = when {
-                    ref.file != null -> ImageDecoder.createSource(ref.file)
-                    ref.asset != null -> ImageDecoder.createSource(context.assets, ref.asset)
-                    else -> ImageDecoder.createSource(context.contentResolver, ref.uri!!)
+                val cover = { iw: Int, ih: Int ->
+                    val s = max(w.toFloat() / iw, h.toFloat() / ih)
+                    if (s < 1f) ceil(iw * s).toInt() to ceil(ih * s).toInt() else null
                 }
-                ImageDecoder.decodeBitmap(src) { d, info, _ ->
-                    val s = max(w.toFloat() / info.size.width, h.toFloat() / info.size.height)
-                    if (s < 1f) d.setTargetSize(ceil(info.size.width * s).toInt(), ceil(info.size.height * s).toInt())
-                }.asImageBitmap()
+                if (Build.VERSION.SDK_INT >= 28) {
+                    val src = when {
+                        ref.file != null -> ImageDecoder.createSource(ref.file)
+                        ref.asset != null -> ImageDecoder.createSource(context.assets, ref.asset)
+                        else -> ImageDecoder.createSource(context.contentResolver, ref.uri!!)
+                    }
+                    ImageDecoder.decodeBitmap(src) { d, info, _ ->
+                        cover(info.size.width, info.size.height)?.let { (tw, th) -> d.setTargetSize(tw, th) }
+                    }.asImageBitmap()
+                } else {
+                    val open = {
+                        when {
+                            ref.file != null -> ref.file.inputStream()
+                            ref.asset != null -> context.assets.open(ref.asset)
+                            else -> context.contentResolver.openInputStream(ref.uri!!)!!
+                        }
+                    }
+                    decodeLegacy(open, cover)!!.asImageBitmap()
+                }
             }.getOrNull()
         } ?: return null
         cache.put(id(ref, w, h), bmp)
         return bmp
     }
+}
+
+/**
+ * Android 5–8 (no ImageDecoder): decode with BitmapFactory, sampled down by powers of two, then
+ * turned upright from EXIF and scaled to exactly [size] of the upright picture (null = keep size).
+ */
+internal fun decodeLegacy(open: () -> java.io.InputStream, size: (w: Int, h: Int) -> Pair<Int, Int>?): Bitmap? {
+    val rotation = runCatching {
+        open().use { androidx.exifinterface.media.ExifInterface(it).rotationDegrees }
+    }.getOrDefault(0)
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    open().use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val sideways = rotation == 90 || rotation == 270
+    val uw = if (sideways) bounds.outHeight else bounds.outWidth
+    val uh = if (sideways) bounds.outWidth else bounds.outHeight
+    val target = size(uw, uh)
+    var sample = 1
+    if (target != null) while (uw / (sample * 2) >= target.first && uh / (sample * 2) >= target.second) sample *= 2
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    var bmp = open().use { android.graphics.BitmapFactory.decodeStream(it, null, opts) } ?: return null
+    if (rotation != 0) {
+        val m = android.graphics.Matrix().apply { postRotate(rotation.toFloat()) }
+        val turned = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+        if (turned !== bmp) bmp.recycle()
+        bmp = turned
+    }
+    if (target != null && (bmp.width != target.first || bmp.height != target.second)) {
+        val scaled = Bitmap.createScaledBitmap(bmp, target.first, target.second, true)
+        if (scaled !== bmp) bmp.recycle()
+        bmp = scaled
+    }
+    return bmp
 }

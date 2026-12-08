@@ -1,5 +1,7 @@
 package app.kawaii95.launcher.components
 
+import app.kawaii95.launcher.util.ScreenScale
+import app.kawaii95.launcher.util.dpx
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -43,7 +45,8 @@ import app.kawaii95.launcher.theme.LocalK95
 import app.kawaii95.launcher.util.px
 import app.kawaii95.launcher.util.pxSp
 
-// All drawing here works in real screen pixels so borders and bevels land on whole pixels.
+// All drawing here works in real screen pixels so borders and bevels land on whole pixels
+// (design sizes go through `.dpx`, which rounds thin lines to whole pixels on bigger screens).
 
 private val White = Color(0xFFFFFFFF)
 
@@ -65,14 +68,14 @@ fun Modifier.win95Box(
 ): Modifier = drawBehind {
     val w = size.width
     val h = size.height
-    val b = border.toFloat()
-    val v = bevel.toFloat()
-    if (dropShadow > 0) rectPx(ink, dropShadow.toFloat(), dropShadow.toFloat(), w, h)
+    val b = border.dpx
+    val v = bevel.dpx
+    if (dropShadow > 0) rectPx(ink, dropShadow.dpx, dropShadow.dpx, w, h)
     drawRect(fill)
     // bevel, inside the border
     val tl = if (raised) White else shade
     val br = if (raised) shade else White
-    val brW = if (raised) v else v - 1 // pressed look uses a thinner light edge, like the mockup
+    val brW = if (raised) v else (bevel - 1).dpx // pressed look uses a thinner light edge, like the mockup
     if (v > 0) {
         rectPx(br, b, h - b - brW, w - 2 * b, brW)
         rectPx(br, w - b - brW, b, brW, h - 2 * b)
@@ -90,12 +93,12 @@ fun Modifier.win95Box(
 fun Modifier.dottedRing(show: Boolean, color: Color, offset: Int = 3, dot: Int = 2): Modifier =
     if (!show) this else drawWithContent {
         drawContent()
-        val o = offset + dot.toFloat()
+        val d = dot.dpx
+        val o = offset.dpx + d
         val x0 = -o
         val y0 = -o
-        val x1 = size.width + o - dot
-        val y1 = size.height + o - dot
-        val d = dot.toFloat()
+        val x1 = size.width + o - d
+        val y1 = size.height + o - d
         var x = x0
         while (x <= x1) {
             rectPx(color, x, y0, d, d); rectPx(color, x, y1, d, d); x += 2 * d
@@ -142,7 +145,7 @@ fun TitleBar(label: String, bg: Color, showButtons: Boolean) {
             .padding(start = K95Size.BORDER.px, top = K95Size.BORDER.px, end = K95Size.BORDER.px)
             .drawBehind {
                 drawRect(bg)
-                rectPx(t.ink, 0f, size.height - 2f, size.width, 2f)
+                rectPx(t.ink, 0f, size.height - 2.dpx, size.width, 2.dpx)
             }
             .padding(start = 10.px, end = 6.px, bottom = 2.px),
         verticalAlignment = Alignment.CenterVertically,
@@ -229,15 +232,17 @@ fun Tile(
             style = k95Text(K95Fonts.numbers, K95Size.TILE_KEY, t.ink),
             modifier = Modifier.padding(start = 7.px, top = 5.px).then(nudge),
         )
+        // Short screens (ScreenScale.compact): less space above and between, and a smaller label.
+        val compact = ScreenScale.compact
         Column(
-            Modifier.align(Alignment.Center).padding(top = 10.px).then(nudge),
+            Modifier.align(Alignment.Center).padding(top = if (compact) 0.px else 10.px).then(nudge),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.px),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 1.px else 6.px),
         ) {
             Box(Modifier.size(K95Size.TILE_ICON.px), contentAlignment = Alignment.Center) { icon() }
             BasicText(
                 label,
-                style = k95Text(K95Fonts.body, K95Size.BODY, t.ink).copy(textAlign = TextAlign.Center),
+                style = k95Text(K95Fonts.body, if (compact) K95Size.SMALL else K95Size.BODY, t.ink).copy(textAlign = TextAlign.Center),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 4.px),

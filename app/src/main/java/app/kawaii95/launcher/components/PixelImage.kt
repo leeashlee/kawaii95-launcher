@@ -2,6 +2,9 @@
 
 package app.kawaii95.launcher.components
 
+import kotlin.math.roundToInt
+import kotlin.math.floor
+import app.kawaii95.launcher.util.ScreenScale
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -58,23 +61,38 @@ object AssetBitmaps {
 }
 
 /**
- * Draws an asset image at an exact pixel size with nearest-neighbour scaling, centered in the
- * composable's bounds. Size the composable with `.px`.
+ * Draws an asset image at [widthPx]×[heightPx] design pixels with nearest-neighbour scaling,
+ * centered in the composable's bounds. Size the composable with `.px`.
+ *
+ * On a bigger screen (see ScreenScale) art drawn at a whole multiple of its own size stays at a
+ * whole multiple (it grows only when the next multiple fits), so its pixels stay square. Art
+ * shrunk from a big source just follows the screen scale.
  */
 @Composable
 fun PixelAssetImage(path: String, widthPx: Int, heightPx: Int, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val image = remember(path) { AssetBitmaps.get(context, path) } ?: return
+    val (w, h) = remember(image, widthPx, heightPx) { snapArt(image.width, image.height, widthPx, heightPx) }
     Canvas(modifier) {
-        val x = ((size.width - widthPx) / 2).toInt()
-        val y = ((size.height - heightPx) / 2).toInt()
+        val x = ((size.width - w) / 2).toInt()
+        val y = ((size.height - h) / 2).toInt()
         drawImage(
             image,
             dstOffset = IntOffset(x, y),
-            dstSize = IntSize(widthPx, heightPx),
+            dstSize = IntSize(w, h),
             filterQuality = FilterQuality.None,
         )
     }
+}
+
+/** The screen size for art of [srcW]×[srcH] pixels drawn at [w]×[h] design pixels. */
+internal fun snapArt(srcW: Int, srcH: Int, w: Int, h: Int): Pair<Int, Int> {
+    val ui = ScreenScale.ui
+    if (ui == 1f) return w to h
+    val wholeMultiple = srcW > 0 && w >= srcW && w % srcW == 0 && h == srcH * (w / srcW)
+    // The biggest whole multiple that fits the scaled box.
+    val k = if (wholeMultiple) floor(w * ui / srcW + 0.001f).toInt() else 0
+    return if (k >= 1) srcW * k to srcH * k else (w * ui).roundToInt() to (h * ui).roundToInt()
 }
 
 /** Fills the bounds with an asset image, center-cropped (used for wallpapers). */
@@ -146,7 +164,8 @@ object AssetGifs {
 }
 
 /**
- * Plays an animated GIF from assets, scaled by a whole number with nearest-neighbour filtering.
+ * Plays an animated GIF from assets, scaled by a whole number with nearest-neighbour filtering
+ * ([scale] in the design; see ScreenScale.artScale).
  *
  * Frames are decoded once (see [AssetGifs]). While the app is visible, a coroutine waits for each
  * frame's own duration and bumps the frame index; only the draw phase reads it, and the
@@ -172,8 +191,9 @@ fun PixelGif(path: String, scale: Int, modifier: Modifier = Modifier, animate: B
 
     Canvas(modifier.graphicsLayer()) {
         val image = gif.frames[frame]
-        val w = gif.width * scale
-        val h = gif.height * scale
+        val s = ScreenScale.artScale(scale)
+        val w = gif.width * s
+        val h = gif.height * s
         drawImage(
             image,
             dstOffset = IntOffset(((size.width - w) / 2).toInt(), (size.height - h).toInt()),

@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.dial
 
+import app.kawaii95.launcher.util.dpx
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -119,8 +120,8 @@ private fun EmptyAvatar() {
         Modifier
             .size(K95Size.TILE_ICON.px)
             .drawBehind {
-                val d = 2f
-                val dash = 6f
+                val d = 2.dpx
+                val dash = 6.dpx
                 var x = 0f
                 while (x < size.width) {
                     val w = minOf(dash, size.width - x)

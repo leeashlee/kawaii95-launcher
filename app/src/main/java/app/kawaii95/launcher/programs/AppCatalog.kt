@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.programs
 
+import app.kawaii95.launcher.util.service
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -32,7 +33,7 @@ data class AppEntry(
  * permission and lists apps without the package-visibility `<queries>` dance.
  */
 class AppCatalog(private val context: Context) {
-    private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val launcherApps = context.service<LauncherApps>()
     private val iconMap by lazy { IconMap.load(context) }
     private val roles = AppRoles(context)
     val overrides = AppOverrides(context)

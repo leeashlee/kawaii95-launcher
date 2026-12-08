@@ -280,8 +280,19 @@ Consequences for M1:
 - The phone also has `com.android.fmradio` / `com.hnlens.fmradio` (radio widget) and
   `com.hnlens.magnifying` (Zoom toggle), and `md.obsidian` is installed.
 
+### Other phones
+The launcher runs on Android 5.0+ (see README › Other phones). Testers send a key log from
+`Settings › Key tester` (hold BACK or tap Share): phone, Android version, screen and every key.
+Record each phone here: model, Android, screen, and any key that isn't a standard keycode.
+Add per-model handling only after a real report shows a gap.
+
+| Phone | Android | Screen | Notes |
+|---|---|---|---|
+| ALT MIVE AT-M140 | 14 | 480 × 800 | Reference phone, see above |
+
 ## Out of scope (for now)
 - Anything in the launcher itself that needs root.
+- Android 4.4 and older (LG Wine Smart, Ice Cream Smart): Jetpack Compose needs 5.0.
 
 ## Outer screen (Magisk module, `subdisplay/`)
 The outer screen belongs to the system app `com.hnlens.app.subdisplay` (Aux Screen), drawn on a

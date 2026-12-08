@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.widgets
 
+import app.kawaii95.launcher.util.service
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -27,7 +28,7 @@ import java.util.Locale
  */
 class StepCounter(private val context: Context) {
     private val store = context.getSharedPreferences("k95_steps", Context.MODE_PRIVATE)
-    private val sensors = context.getSystemService(SensorManager::class.java)
+    private val sensors = context.service<SensorManager>()
     private val sensor: Sensor? = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
 
     val hasSensor get() = sensor != null
@@ -36,7 +37,8 @@ class StepCounter(private val context: Context) {
     var steps by mutableStateOf<Int?>(null)
         private set
 
-    private fun check() =
+    /** The step counter only needs a permission from Android 10 (before that it doesn't exist). */
+    private fun check() = android.os.Build.VERSION.SDK_INT < 29 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
 
     /** After the permission dialog. */

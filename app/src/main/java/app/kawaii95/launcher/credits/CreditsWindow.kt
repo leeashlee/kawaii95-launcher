@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.credits
 
+import app.kawaii95.launcher.util.dpx
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -83,7 +84,7 @@ private fun CreditEntry(c: Credit) {
             // dotted line above each entry, like a text file divider
             .drawBehind {
                 var x = 0f
-                while (x < size.width) { drawRect(t.bevel, Offset(x, 0f), Size(2f, 2f)); x += 6f }
+                while (x < size.width) { drawRect(t.bevel, Offset(x, 0f), Size(2.dpx, 2.dpx)); x += 6.dpx }
             }
             .padding(top = 10.px),
         verticalArrangement = Arrangement.spacedBy(2.px),

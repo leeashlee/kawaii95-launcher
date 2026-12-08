@@ -1,5 +1,7 @@
 package app.kawaii95.launcher.status
 
+import app.kawaii95.launcher.util.artPx
+import app.kawaii95.launcher.util.ScreenScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,21 +143,22 @@ private fun DrawScope.pixel(color: Color, x: Float, y: Float, p: Float) =
 private fun CellBars(level: Int, sim: Boolean) {
     val t = LocalK95.current
     Box {
-        Canvas(Modifier.size(16.px, 14.px)) {
+        Canvas(Modifier.size(16.artPx(), 14.artPx())) {
+            val a = ScreenScale.artScale(1).toFloat()
             for (i in 0 until 4) {
                 val barH = 4f + i * 3.33f
-                val h = barH.toInt().toFloat() // whole pixels
+                val h = barH.toInt() * a // whole pixels
                 drawRect(
                     if (sim && level > i) t.ink else t.bevel,
-                    topLeft = Offset(i * 4f, size.height - h),
-                    size = Size(2f * 1.5f, h),
+                    topLeft = Offset(i * 4f * a, size.height - h),
+                    size = Size(3f * a, h),
                 )
             }
             if (!sim) {
                 // small x in the top-left corner
                 for (k in 0 until 3) {
-                    pixel(t.ink, k * 2f, k * 2f, 2f)
-                    pixel(t.ink, (2 - k) * 2f, k * 2f, 2f)
+                    pixel(t.ink, k * 2f * a, k * 2f * a, 2f * a)
+                    pixel(t.ink, (2 - k) * 2f * a, k * 2f * a, 2f * a)
                 }
             }
         }
@@ -166,21 +169,22 @@ private fun CellBars(level: Int, sim: Boolean) {
 @Composable
 private fun Battery(pct: Int, charging: Boolean) {
     val t = LocalK95.current
-    Canvas(Modifier.size(28.px, 14.px)) {
+    Canvas(Modifier.size(28.artPx(), 14.artPx())) {
         val ink = t.ink
-        // body 24x14 with 2px outline, nub 2x6 on the right
-        drawRect(ink, Offset(0f, 0f), Size(24f, 2f))
-        drawRect(ink, Offset(0f, 12f), Size(24f, 2f))
-        drawRect(ink, Offset(0f, 0f), Size(2f, 14f))
-        drawRect(ink, Offset(22f, 0f), Size(2f, 14f))
-        drawRect(ink, Offset(24f, 4f), Size(2f, 6f))
+        val a = ScreenScale.artScale(1).toFloat()
+        // body 24x14 with 2px outline, nub 2x6 on the right (in art pixels)
+        drawRect(ink, Offset(0f, 0f), Size(24f * a, 2f * a))
+        drawRect(ink, Offset(0f, 12f * a), Size(24f * a, 2f * a))
+        drawRect(ink, Offset(0f, 0f), Size(2f * a, 14f * a))
+        drawRect(ink, Offset(22f * a, 0f), Size(2f * a, 14f * a))
+        drawRect(ink, Offset(24f * a, 4f * a), Size(2f * a, 6f * a))
         val inner = 18f
-        val fillW = (inner * pct.coerceIn(0, 100) / 100f).toInt().toFloat().coerceAtLeast(if (pct > 0) 2f else 0f)
+        val fillW = (inner * pct.coerceIn(0, 100) / 100f).toInt().toFloat().coerceAtLeast(if (pct > 0) 2f else 0f) * a
         val fill = when {
             charging -> t.bar1Shade
             pct <= 15 -> t.bar2Shade
             else -> ink
         }
-        drawRect(fill, Offset(3f, 3f), Size(fillW, 8f))
+        drawRect(fill, Offset(3f * a, 3f * a), Size(fillW, 8f * a))
     }
 }

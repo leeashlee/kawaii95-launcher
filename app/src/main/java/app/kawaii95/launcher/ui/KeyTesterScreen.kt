@@ -32,7 +32,7 @@ private val Accent = Color(0xFFF2A88E)
 private val Muted = Color(0xFF8A7460)
 
 @Composable
-fun KeyTesterScreen(onOpenHomeSettings: () -> Unit, onClear: () -> Unit, onClose: () -> Unit) {
+fun KeyTesterScreen(onOpenHomeSettings: () -> Unit, onClear: () -> Unit, onShare: () -> Unit, onClose: () -> Unit) {
     val last = KeyLog.lastKey.value
     Column(
         Modifier
@@ -70,10 +70,11 @@ fun KeyTesterScreen(onOpenHomeSettings: () -> Unit, onClear: () -> Unit, onClose
         Row(horizontalArrangement = Arrangement.spacedBy(8.px)) {
             TouchButton("Home app", onOpenHomeSettings)
             TouchButton("Clear", onClear)
+            TouchButton("Share", onShare)
             TouchButton("Close", onClose)
         }
         BasicText(
-            "All keys are logged. Leave with HOME or Close.",
+            "All keys are logged. Hold BACK to share the log. Leave with HOME or Close.",
             style = TextStyle(fontFamily = K95Fonts.body, fontSize = 22.pxSp, color = Muted),
         )
 

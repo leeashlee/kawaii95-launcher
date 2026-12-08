@@ -1,9 +1,10 @@
 <resources>
-    <style name="Theme.Kawaii95" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- Android 5: dark system-bar icons aren't possible, so the bars stay the ground colour with
+         white icons (and the launcher hides the status bar anyway). values-v23 / -v27 add light bars. -->
+    <style name="Theme.Kawaii95.Base" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:statusBarColor">@color/ground</item>
         <item name="android:navigationBarColor">@color/ground</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
     </style>
+    <style name="Theme.Kawaii95" parent="Theme.Kawaii95.Base" />
 </resources>
