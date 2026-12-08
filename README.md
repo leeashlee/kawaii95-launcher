@@ -36,8 +36,30 @@ It was built for the ALT MIVE Style Folder 2 (`AT-M140`). Any Android 10+ phone 
   <img src="docs/screenshots/girly-lock.png" width="200" alt="The lock screen skin in Retro Girly">
 </p>
 
-Screenshots are from the phone itself (480 × 800). The art in them comes from the purchased
-packs and is not part of this repo (see below).
+Screenshots are from the phone itself (480 × 800), running the **full build** with every
+purchased pack. That art is not part of this repo (see below).
+
+### The downloadable APK (public build)
+
+This is what the APK on the [Releases](https://github.com/leeashlee/kawaii95-launcher/releases) page
+looks like. Cozy Camp has pixel tiles made from the CC0 Lucid icons and a gingham wallpaper, and
+there are no stickers. Retro Girly, the pets and the weather icons are the same as above.
+
+<p>
+  <img src="docs/screenshots/public-camp-home.png" width="200" alt="Public build, Cozy Camp: Home with Lucid pixel tiles on a sage gingham wallpaper">
+  <img src="docs/screenshots/public-camp-widgets.png" width="200" alt="Public build, Cozy Camp: Widgets with the weather">
+  <img src="docs/screenshots/public-camp-programs.png" width="200" alt="Public build, Cozy Camp: Programs">
+</p>
+
+<p>
+  <img src="docs/screenshots/public-girly-home.png" width="200" alt="Public build, Retro Girly: Home">
+  <img src="docs/screenshots/public-girly-widgets.png" width="200" alt="Public build, Retro Girly: Widgets with the weather">
+  <img src="docs/screenshots/public-girly-photos.png" width="200" alt="Public build, Retro Girly: Photos with the theme pictures">
+  <img src="docs/screenshots/public-girly-programs.png" width="200" alt="Public build, Retro Girly: Programs">
+</p>
+
+These were taken on an emulated 480 × 800 phone with nothing set up but a weather city, so the
+step counter is empty and the photo frames show the theme pictures.
 
 ## Pages
 
