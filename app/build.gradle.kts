@@ -38,7 +38,7 @@ android {
     }
 
     // Release key for the public build, read from keystore.properties at the repo root (gitignored,
-    // never commit it). See README › Signing. Without that file the public build uses the debug key.
+    // never commit it). See docs/BUILDING.md › Signing. Without that file the public build uses the debug key.
     val keystoreProps = rootProject.file("keystore.properties")
     val releaseKey = if (keystoreProps.exists()) {
         val p = Properties().apply { keystoreProps.inputStream().use { load(it) } }
