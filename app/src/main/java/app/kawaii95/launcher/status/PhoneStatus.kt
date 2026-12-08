@@ -2,6 +2,8 @@
 
 package app.kawaii95.launcher.status
 
+import app.kawaii95.launcher.util.atLeastM
+import app.kawaii95.launcher.util.service
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
@@ -70,15 +72,15 @@ private class StatusWatcher(
     private val context: Context,
     private val emit: ((PhoneStatus) -> PhoneStatus) -> Unit,
 ) {
-    private val telephony = context.getSystemService(TelephonyManager::class.java)
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    private val notifications = context.getSystemService(NotificationManager::class.java)
-    private val alarms = context.getSystemService(AlarmManager::class.java)
+    private val telephony = context.service<TelephonyManager>()
+    private val connectivity = context.service<ConnectivityManager>()
+    private val notifications = context.service<NotificationManager>()
+    private val alarms = context.service<AlarmManager>()
 
     private fun readStatic(s: PhoneStatus) = s.copy(
         simPresent = runCatching { telephony.simState != TelephonyManager.SIM_STATE_ABSENT }.getOrDefault(true),
         airplane = Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1,
-        dnd = notifications.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL,
+        dnd = atLeastM && notifications.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL,
         alarmSet = alarms.nextAlarmClock != null,
         now = System.currentTimeMillis(),
     )
@@ -102,7 +104,9 @@ private class StatusWatcher(
 
     private val wifiCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            emit { it.copy(wifiLevel = wifiBars(caps.signalStrength)) }
+            // Android 10+ reports the strength here; older phones just show full bars while connected.
+            val rssi = if (Build.VERSION.SDK_INT >= 29) caps.signalStrength else NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED
+            emit { it.copy(wifiLevel = wifiBars(rssi)) }
         }
         override fun onLost(network: Network) {
             emit { it.copy(wifiLevel = null) }
@@ -117,7 +121,19 @@ private class StatusWatcher(
         else -> 0
     }
 
-    private fun cellBars(s: SignalStrength?) = (s?.level ?: 0).coerceIn(0, 4)
+    private fun cellBars(s: SignalStrength?): Int {
+        s ?: return 0
+        if (atLeastM) return s.level.coerceIn(0, 4)
+        // Android 5: only the raw GSM value (ASU 0–31, 99 = unknown), bucketed like AOSP does.
+        @Suppress("DEPRECATION") val asu = s.gsmSignalStrength
+        return when {
+            asu == 99 || asu <= 2 -> 0
+            asu >= 12 -> 4
+            asu >= 8 -> 3
+            asu >= 5 -> 2
+            else -> 1
+        }
+    }
 
     suspend fun watch() {
         val filter = IntentFilter().apply {
@@ -132,7 +148,7 @@ private class StatusWatcher(
         }
         // Battery is a sticky broadcast: registering returns the current value right away.
         val sticky = ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        emit { readBattery(readStatic(it), sticky).copy(cellLevel = cellBars(runCatching { telephony.signalStrength }.getOrNull())) }
+        emit { readBattery(readStatic(it), sticky).copy(cellLevel = cellBars(if (Build.VERSION.SDK_INT >= 28) runCatching { telephony.signalStrength }.getOrNull() else null)) }
 
         val wifiRequest = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         connectivity.registerNetworkCallback(wifiRequest, wifiCallback)
@@ -176,7 +192,9 @@ private class StatusWatcher(
         } finally {
             context.unregisterReceiver(receiver)
             runCatching { connectivity.unregisterNetworkCallback(wifiCallback) }
-            telephonyCallback?.let { runCatching { telephony.unregisterTelephonyCallback(it) } }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                telephonyCallback?.let { runCatching { telephony.unregisterTelephonyCallback(it) } }
+            }
             @Suppress("DEPRECATION")
             phoneListener?.let { runCatching { telephony.listen(it, PhoneStateListener.LISTEN_NONE) } }
         }

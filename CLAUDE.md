@@ -29,16 +29,31 @@ https://claude.ai/artifact/KZ9jUSvYNqZaSmAfapsoPa
 Consequences:
 - Build for `armeabi-v7a` if you add native code (avoid native code if you can).
 - Keep it light: 3 GB RAM, slow SoC. No heavy animation libraries.
-- **The designs are in real screen pixels (480×800).** Convert px→dp with the device
-  density (`px / 1.375`), or use a small helper such as `Int.px: Dp`, so the pixel art lands
-  on whole pixels. Pixel art must use nearest-neighbour scaling (`FilterQuality.None`
-  in Compose).
+- **The designs are in real screen pixels (480×800).** Size everything with the helpers in
+  `util/Px.kt`, never raw `.dp`:
+  - `Int.px` for layout and `Int.pxSp` for text. Both scale smoothly by `ScreenScale.ui` (screen width ÷ 480).
+  - `Int.dpx` inside Canvas/drawBehind. It rounds thin lines (≤ 4 px) to whole pixels.
+  - Pixel art (`PixelAssetImage`, `PixelGif`, `PixelGrid`, `artPx`) scales only by whole
+    numbers (`ScreenScale.artScale`) and sits centred in its box.
+  - On the AT-M140, ui = 1, so 1 design px = 1 screen px.
+  - Pixel art must use nearest-neighbour scaling (`FilterQuality.None` in Compose).
+- **Short screens** (`ScreenScale.compact`, under 720 design px tall, e.g. 480×640) use
+  `K95Size.Compact`. Check 480×640 and 540×960 too after layout changes: `adb shell wm size 540x960`
+  on the K95_480x800 emulator, then `wm size reset`.
+
+### Other phones (Android 5.0+, minSdk 21)
+The app also targets older flip phones and Japanese keitai (see README › Other phones). One APK for all:
+- Code that needs a newer Android goes behind `Build.VERSION.SDK_INT` checks or the helpers in
+  `util/Compat.kt` (`service<T>()`, `atLeastM`, `canWriteSettings()`…), so the AT-M140 keeps its paths.
+- Run `./gradlew :app:lintFullDebug` and keep **NewApi** at zero.
+- **Don't bump Compose/AndroidX to a release whose minSdk is above 21.** Many 2025+ releases need 23.
 
 ## Tech choices (suggested, open to discussion)
-- Kotlin + Jetpack Compose, single-activity, `minSdk 29`, `targetSdk 34`.
+- Kotlin + Jetpack Compose, single-activity, `minSdk 21`, `targetSdk 34`.
 - Declare the HOME intent filter so it can be set as the default launcher.
-- Store settings with DataStore. Store speed dial with Room or a JSON file.
-- Animated GIF pets: `ImageDecoder` + `AnimatedImageDrawable` (API 28+), no Glide/Coil needed.
+- Settings and speed dial live in SharedPreferences.
+- Animated GIF pets: decoded once with `android.graphics.Movie` into frames (`AssetGifs`);
+  `AnimatedImageDrawable` stalled in the background. No Glide/Coil.
 - Fonts (all SIL OFL, from Google Fonts): **Pixelify Sans** (titles), **DotGothic16**
   (body, has Japanese glyphs), **VT323** (every number: clocks, counts, keypad digits).
   Download them into `app/src/main/res/font/`.

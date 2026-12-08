@@ -1,5 +1,7 @@
 package app.kawaii95.launcher.ui
 
+import android.os.Build
+import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
 import androidx.compose.runtime.mutableStateListOf
@@ -28,6 +30,10 @@ object KeyLog {
     val entries = mutableStateListOf<LogEntry>()
     val lastKey = mutableStateOf<LastKey?>(null)
 
+    /** Every key line (auto-repeats too), for "Share log": testers on other phones send us this. */
+    private val full = ArrayDeque<String>()
+    private const val FULL_MAX = 400
+
     fun key(e: KeyEvent) {
         val action = when (e.action) {
             KeyEvent.ACTION_DOWN -> "DOWN"
@@ -44,6 +50,8 @@ object KeyLog {
             (if (flags.isNotEmpty()) " [$flags]" else "") +
             " dev=${e.deviceId} src=0x${Integer.toHexString(e.source)}"
         Log.i(TAG, line)
+        full.addLast(line)
+        while (full.size > FULL_MAX) full.removeFirst()
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 || e.isLongPress) {
             lastKey.value = LastKey(name, e.keyCode, e.scanCode, if (e.isLongPress) "LONG" else action)
         }
@@ -65,7 +73,21 @@ object KeyLog {
 
     fun clear() {
         entries.clear()
+        full.clear()
         lastKey.value = null
+    }
+
+    /** Phone, Android version, screen, then every key since the last Clear. */
+    fun report(context: Context): String {
+        val dm = context.resources.displayMetrics
+        return buildString {
+            appendLine("Kawaii 95 key log")
+            appendLine("phone: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
+            appendLine("android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("screen: ${dm.widthPixels}x${dm.heightPixels} px, density ${dm.densityDpi}")
+            appendLine()
+            full.forEach { appendLine(it) }
+        }
     }
 
     private fun add(entry: LogEntry) {

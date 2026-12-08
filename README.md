@@ -6,8 +6,32 @@ Nintendo DS menu, with pixel fonts, beveled windows, little pets and stickers.
 There are two themes, **Cozy Camp** (sage and peach) and **Retro Girly** (pink and lilac).
 Everything works from the keypad and D-pad, and touch works as well.
 
-It was built for the ALT MIVE Style Folder 2 (`AT-M140`). Any Android 10+ phone with a
-480 × 800 screen should run it the same way.
+It was built for the ALT MIVE Style Folder 2 (`AT-M140`, Android 14, 480 × 800), and runs on
+**Android 5.0 and newer**, so older flip phones and Japanese keitai work too.
+
+## Other phones
+
+The layout scales with the screen width, and the pixel art grows only in whole steps so it
+stays crisp. Short screens such as 480 × 640 get a compact Home. Only the AT-M140 has been
+tested on real hardware; the other sizes were checked on an emulator.
+
+| Phones (examples) | Android | Screen | Status |
+|---|---|---|---|
+| ALT MIVE AT-M140 / AT-M120, Aroot A1 Pro | 12–14 | 480 × 800 | AT-M140 tested |
+| Kyocera Digno Keitai 3/4, KYF42/44; Sharp Aquos Keitai 3/4, SH-02L; Fujitsu Arrows F-03L | 8.1–10 | 480 × 854 | should work |
+| CAT S22 | 11 | 480 × 640 | should work (compact layout) |
+| Samsung Galaxy Folder 2, LG X100S | 6–7.1 | 480 × 800 | should work |
+| Sharp Aquos 501SH / 601SH / SH-01J, Kyocera KYF35/39, Samsung Galaxy Folder 1 | 5.1 | 540 × 960, 480 × 854 | should work |
+| LG Wine Smart, LG Ice Cream Smart | 4.4 | | **not supported** (too old for Jetpack Compose) |
+
+On Android 5:
+- The flashlight button says "No flashlight" (the torch API needs Android 6).
+- There's no Do Not Disturb icon.
+- Phones without Google Play need the APK installed by `adb install` or a file manager.
+
+If you try it on another phone, please send a key log: `Start › Settings… › Key tester`, press
+every key once, then **hold BACK** (or tap **Share**). It shares the phone model, Android
+version, screen size and the key codes through an app you pick.
 
 ## Screenshots
 

@@ -1,5 +1,7 @@
 package app.kawaii95.launcher.lock
 
+import app.kawaii95.launcher.util.canDrawOverlays
+import app.kawaii95.launcher.util.service
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -40,7 +42,7 @@ object LockWatcher {
     fun enabled(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
 
-    fun canShow(context: Context) = Settings.canDrawOverlays(context)
+    fun canShow(context: Context) = context.canDrawOverlays()
 
     private class Receiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -52,7 +54,7 @@ object LockWatcher {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> show(context)
                 Intent.ACTION_SCREEN_ON -> {
-                    val km = context.getSystemService(KeyguardManager::class.java)
+                    val km = context.service<KeyguardManager>()
                     if (!LockActivity.alive && km.isKeyguardLocked) show(context)
                 }
             }
@@ -70,7 +72,7 @@ object LockWatcher {
          * The audio mode needs no permission (unlike the phone state).
          */
         private fun inCall(context: Context): Boolean {
-            val mode = context.getSystemService(AudioManager::class.java).mode
+            val mode = context.service<AudioManager>().mode
             return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION ||
                 mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_CALL_SCREENING
         }

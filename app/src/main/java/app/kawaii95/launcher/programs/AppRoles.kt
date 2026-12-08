@@ -1,8 +1,10 @@
 package app.kawaii95.launcher.programs
 
+import app.kawaii95.launcher.util.service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
@@ -49,7 +51,11 @@ class AppRoles(private val context: Context) {
             runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList())
                 .forEach { put(it.activityInfo.packageName, icon) }
 
-        put(runCatching { context.getSystemService(TelecomManager::class.java).defaultDialerPackage }.getOrNull(), same("phone"))
+        if (Build.VERSION.SDK_INT >= 23) {
+            put(runCatching { context.service<TelecomManager>().defaultDialerPackage }.getOrNull(), same("phone"))
+        } else {
+            query(Intent(Intent.ACTION_DIAL), same("phone"))
+        }
         put(runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull(), same("messages"))
         query(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), same("camera"))
         query(Intent(AlarmClock.ACTION_SHOW_ALARMS), same("clock"))
@@ -59,7 +65,7 @@ class AppRoles(private val context: Context) {
     }
 
     /** Last resort: the category the app's developer picked (music, photo and map apps). */
-    fun byAppCategory(info: ApplicationInfo): RoleIcon? = when (info.category) {
+    fun byAppCategory(info: ApplicationInfo): RoleIcon? = if (Build.VERSION.SDK_INT < 26) null else when (info.category) {
         ApplicationInfo.CATEGORY_AUDIO -> same("music")
         ApplicationInfo.CATEGORY_IMAGE -> same("photos")
         ApplicationInfo.CATEGORY_MAPS -> same("maps")

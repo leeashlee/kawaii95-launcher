@@ -124,6 +124,18 @@ object K95Size {
     const val TASKBAR_HEIGHT = 60
     const val PET_BOX = 104
     const val PET_SPRITE = 96
+
+    /**
+     * Smaller sizes for short screens (ScreenScale.compact, e.g. 480×640), so every page fits
+     * without scrolling. On the 480×800 design screen none of these are used.
+     */
+    object Compact {
+        const val CLOCK_HOME = 66
+        const val CLOCK_LINE = 54
+        const val PET_BOX = 72
+        const val PET_SCALE = 2
+        const val SPOT_HEIGHT = 96
+    }
 }
 
 val LocalK95 = staticCompositionLocalOf { K95Themes.Camp }

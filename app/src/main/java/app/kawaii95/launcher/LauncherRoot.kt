@@ -1,5 +1,7 @@
 package app.kawaii95.launcher
 
+import app.kawaii95.launcher.util.dpx
+import app.kawaii95.launcher.util.ScreenScale
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -106,8 +108,8 @@ private fun PageFrame(state: LauncherState) {
                         detectHorizontalDragGestures(
                             onDragStart = { dx = 0f },
                             onDragEnd = {
-                                if (dx < -SWIPE_PX) state.swipe(forward = true)
-                                else if (dx > SWIPE_PX) state.swipe(forward = false)
+                                if (dx < -SWIPE_PX.dpx) state.swipe(forward = true)
+                                else if (dx > SWIPE_PX.dpx) state.swipe(forward = false)
                             },
                         ) { _, amount -> dx += amount }
                     },
@@ -168,12 +170,13 @@ internal fun Background(wallpaper: String?, modifier: Modifier) {
     } else {
         Canvas(modifier) {
             drawRect(t.ground)
-            val step = 16f
+            val step = 16.dpx
+            val r = 1.5f * ScreenScale.ui
             var y = step / 2
             while (y < size.height) {
                 var x = step / 2
                 while (x < size.width) {
-                    drawCircle(t.dots, radius = 1.5f, center = Offset(x, y)); x += step
+                    drawCircle(t.dots, radius = r, center = Offset(x, y)); x += step
                 }
                 y += step
             }

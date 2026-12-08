@@ -1,5 +1,9 @@
 package app.kawaii95.launcher.lock
 
+import app.kawaii95.launcher.util.ScreenScale
+import app.kawaii95.launcher.util.atLeastM
+import app.kawaii95.launcher.util.secure
+import app.kawaii95.launcher.util.service
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -17,6 +21,7 @@ import android.os.PowerManager
 import android.util.Log
 import android.provider.MediaStore
 import android.view.KeyEvent
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -61,10 +66,11 @@ class LockActivity : ComponentActivity() {
     var wake by mutableIntStateOf(0)
         private set
 
-    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
-    private val cameras by lazy { getSystemService(CameraManager::class.java) }
+    private val keyguard by lazy { service<KeyguardManager>() }
+    private val cameras by lazy { service<CameraManager>() }
+    /** The torch needs Android 6+ (camera2 torch mode); older phones get "No flashlight". */
     private val torchId: String? by lazy {
-        runCatching {
+        if (!atLeastM) null else runCatching {
             cameras.cameraIdList.firstOrNull {
                 cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             }
@@ -86,8 +92,8 @@ class LockActivity : ComponentActivity() {
      */
     private val unlocked = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            Log.i("K95Lock", "USER_PRESENT secure=${keyguard.isDeviceSecure}")
-            if (keyguard.isDeviceSecure && !isFinishing) lift()
+            Log.i("K95Lock", "USER_PRESENT secure=${keyguard.secure}")
+            if (keyguard.secure && !isFinishing) lift()
         }
     }
 
@@ -96,10 +102,10 @@ class LockActivity : ComponentActivity() {
      * the skin is started then, maybe a moment before Android locks.
      */
     private fun closeIfUnlocked(why: String) {
-        val interactive = getSystemService(PowerManager::class.java).isInteractive
+        val interactive = service<PowerManager>().isInteractive
         val locked = keyguard.isKeyguardLocked
-        Log.i("K95Lock", "check($why) interactive=$interactive locked=$locked secure=${keyguard.isDeviceSecure}")
-        if (interactive && !locked && keyguard.isDeviceSecure && !isFinishing) lift()
+        Log.i("K95Lock", "check($why) interactive=$interactive locked=$locked secure=${keyguard.secure}")
+        if (interactive && !locked && keyguard.secure && !isFinishing) lift()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,9 +113,15 @@ class LockActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
+        ScreenScale.init(this)
         super.onCreate(savedInstanceState)
         alive = true
-        setShowWhenLocked(true)
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
         if (android.os.Build.VERSION.SDK_INT >= 34) {
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.lock_none, R.anim.lock_exit)
         }
@@ -143,7 +155,7 @@ class LockActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Log.i("K95Lock", "onStart")
-        secure = keyguard.isDeviceSecure
+        secure = keyguard.secure
         leftForCamera = false
         wake++
     }
@@ -151,14 +163,14 @@ class LockActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // Screen on and no Android lock: the user left another way (Home with "Screen lock: None").
-        val interactive = getSystemService(PowerManager::class.java).isInteractive
+        val interactive = service<PowerManager>().isInteractive
         if (interactive && !keyguard.isKeyguardLocked && !leftForCamera && !isChangingConfigurations) finish()
     }
 
     override fun onDestroy() {
         alive = false
         unregisterReceiver(unlocked)
-        torchCallback?.let { cameras.unregisterTorchCallback(it) }
+        if (atLeastM) torchCallback?.let { cameras.unregisterTorchCallback(it) }
         super.onDestroy()
     }
 
@@ -215,16 +227,33 @@ class LockActivity : ComponentActivity() {
             lift()
             return
         }
-        keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-            override fun onDismissSucceeded() {
-                then?.invoke()
-                lift()
-            }
-        })
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    then?.invoke()
+                    lift()
+                }
+            })
+            return
+        }
+        // Android 5–7: ask the window to dismiss the keyguard. With a PIN, Android shows its PIN
+        // pad and USER_PRESENT (or the focus check) lifts the skin afterwards, running [then].
+        @Suppress("DEPRECATION")
+        window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+        if (keyguard.secure) {
+            afterUnlock = then
+        } else {
+            then?.invoke()
+            lift()
+        }
     }
+
+    /** Android 5–7 only: what to do once the PIN pad has unlocked the phone (see [unlock]). */
+    private var afterUnlock: (() -> Unit)? = null
 
     private fun toggleTorch() {
         val id = torchId ?: return toast("No flashlight")
+        if (!atLeastM) return
         if (torchCallback == null) {
             val cb = object : CameraManager.TorchCallback() {
                 override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
@@ -239,7 +268,7 @@ class LockActivity : ComponentActivity() {
 
     /** With a PIN set, the camera's locked mode opens without unlocking; otherwise unlock first. */
     private fun openCamera() {
-        if (torchOn) torchId?.let { id -> runCatching { cameras.setTorchMode(id, false) } }
+        if (torchOn && atLeastM) torchId?.let { id -> runCatching { cameras.setTorchMode(id, false) } }
         val start = { intent: Intent ->
             try {
                 startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
@@ -258,6 +287,7 @@ class LockActivity : ComponentActivity() {
     /** Unlocked: the skin slides up and away, showing Home (or the app you were in) underneath. */
     @Suppress("DEPRECATION") // overridePendingTransition: still the one that works across tasks
     private fun lift() {
+        afterUnlock?.let { afterUnlock = null; it() }
         finish()
         overridePendingTransition(R.anim.lock_none, R.anim.lock_exit)
     }

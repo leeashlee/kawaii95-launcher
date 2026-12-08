@@ -1,5 +1,10 @@
 package app.kawaii95.launcher.settings
 
+import app.kawaii95.launcher.util.hasDndAccess
+import app.kawaii95.launcher.util.canWriteSettings
+import app.kawaii95.launcher.util.canDrawOverlays
+import androidx.core.app.ActivityCompat
+import app.kawaii95.launcher.util.service
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
@@ -197,9 +202,9 @@ class SettingsPanel(
         return when (p) {
             Perm.Steps -> state.steps.permitted
             Perm.Location -> state.weather.locationAllowed
-            Perm.Brightness -> SystemSettings.System.canWrite(context)
-            Perm.Silent -> context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
-            Perm.LockScreen -> SystemSettings.canDrawOverlays(context)
+            Perm.Brightness -> context.canWriteSettings()
+            Perm.Silent -> context.hasDndAccess()
+            Perm.LockScreen -> context.canDrawOverlays()
             Perm.Inbox -> LockInbox.allowed(context)
         }
     }
@@ -325,7 +330,9 @@ class SettingsPanel(
             }
             Source.Here -> {
                 if (!state.weather.locationAllowed) {
-                    (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+                    (context as? Activity)?.let {
+                        ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+                    }
                 }
                 scope.launch { state.weather.useLocation() }
                 mode = Mode.Menu
@@ -361,7 +368,7 @@ class SettingsPanel(
                     val activity = context as? Activity
                     // Asks once; after "don't ask again" Android stays silent, so open the app's page instead.
                     if (activity != null && !denyForever(activity)) {
-                        activity.requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), REQ_STEPS)
+                        ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), REQ_STEPS)
                         askedSteps = true
                         return
                     }
@@ -370,7 +377,9 @@ class SettingsPanel(
             }
             Perm.Location -> {
                 if (!granted(p)) {
-                    (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+                    (context as? Activity)?.let {
+                        ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+                    }
                     return
                 }
                 Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
@@ -397,7 +406,7 @@ class SettingsPanel(
 
     private var askedSteps = false
     private fun denyForever(a: Activity) =
-        askedSteps && !a.shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)
+        askedSteps && !ActivityCompat.shouldShowRequestPermissionRationale(a, Manifest.permission.ACTIVITY_RECOGNITION)
 
     fun cancel() {
         when (mode) {

@@ -12,7 +12,7 @@ update both when an asset pack is added or removed.
 | `assets/weather/camp` | [*Skyward Forecast*](https://rexial.itch.io/skyward-forecast) by GG Studio (Goral Game Studios), purchased | Use in apps allowed; **no redistributing the icons on their own** | **No** | Yes |
 | `assets/weather/girly` | [*Cute Weather Icons (Illustrated)*](https://lucco-2912.itch.io/cute-weather-icons) by LUCCO2912, purchased | Use in apps allowed; **no redistributing the icons on their own** | **No** | Yes |
 | `assets/icons/lucid` | *Lucid Icons* by Midhil M | **CC0** (public domain), recolored | Yes | Yes |
-| Fonts: Pixelify Sans, DotGothic16, VT323 | Google Fonts | SIL Open Font License | Yes (include OFL.txt) | Yes |
+| Fonts: Pixelify Sans, DotGothic16, VT323 (plus `pixelify_sans_semibold.ttf`, Pixelify fixed at weight 600 with fontTools for Android 5–7) | Google Fonts | SIL Open Font License | Yes (include OFL.txt) | Yes |
 
 The **public build** (`./gradlew :app:assemblePublicRelease`) leaves out everything marked **No**
 in the last column, and packs Retro Girly's `retro-all` encrypted (AES-GCM, key in the gitignored

@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.photos
 
+import app.kawaii95.launcher.util.GEAR
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,7 +79,7 @@ class FrameMenu(
 
     fun targetLabel(s: Slot) = when (s.page) {
         Page.Widgets -> "☁ Widgets page"
-        Page.Tools -> "⚙ Tools page"
+        Page.Tools -> "$GEAR Tools page"
         else -> "✿ Photos page (" + when (s) {
             Slot.Wide -> "wide"
             else -> "square"

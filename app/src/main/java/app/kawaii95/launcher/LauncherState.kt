@@ -1,5 +1,8 @@
 package app.kawaii95.launcher
 
+import app.kawaii95.launcher.util.GEAR
+import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -53,7 +56,7 @@ enum class Page(val label: String, val showTime: Boolean) {
     Home("♥ kawaii95", showTime = false),
     Dial("☎ dial", showTime = true),
     Widgets("☁ widgets", showTime = true),
-    Tools("⚙ tools", showTime = true),
+    Tools("$GEAR tools", showTime = true),
     Photos("✿ photos", showTime = true),
     Programs("⌂ programs", showTime = true),
 }
@@ -562,7 +565,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     /** Renamed contacts get their new name, but only if READ_CONTACTS was already granted. */
     private fun refreshDialNames() {
-        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
         scope.launch {
             val names = withContext(Dispatchers.IO) { runCatching { speedDial.freshNames(context) }.getOrNull() }
             if (!names.isNullOrEmpty()) speedDial.applyNames(names)
@@ -579,9 +582,9 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 else toast("Turn weather on in Settings › Weather")
             W_STEPS -> when {
                 !steps.hasSensor -> toast("This phone has no step counter")
-                !steps.permitted -> (context as? Activity)?.requestPermissions(
-                    arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), REQ_STEPS,
-                )
+                !steps.permitted -> (context as? Activity)?.let {
+                    ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), REQ_STEPS)
+                }
                 else -> toast("${steps.steps ?: 0} steps today")
             }
             W_RADIO -> openPackage(RADIO_PACKAGE, "No FM radio app")

@@ -1,5 +1,7 @@
 package app.kawaii95.launcher.photos
 
+import app.kawaii95.launcher.util.ScreenScale
+import app.kawaii95.launcher.util.dpx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -88,18 +91,20 @@ fun PhotoView(ref: PhotoRef?, modifier: Modifier = Modifier) {
 
 /** Dashed 2 px border inside the bounds ("+ add photo", an empty frame). */
 fun Modifier.dashed(color: Color): Modifier = drawBehind {
-    val d = 2f
+    val d = 2.dpx
+    val dash = 6.dpx
+    val step = 10.dpx
     var x = 0f
     while (x < size.width) {
-        drawRect(color, Offset(x, 0f), Size(minOf(6f, size.width - x), d))
-        drawRect(color, Offset(x, size.height - d), Size(minOf(6f, size.width - x), d))
-        x += 10f
+        drawRect(color, Offset(x, 0f), Size(minOf(dash, size.width - x), d))
+        drawRect(color, Offset(x, size.height - d), Size(minOf(dash, size.width - x), d))
+        x += step
     }
     var y = 0f
     while (y < size.height) {
-        drawRect(color, Offset(0f, y), Size(d, minOf(6f, size.height - y)))
-        drawRect(color, Offset(size.width - d, y), Size(d, minOf(6f, size.height - y)))
-        y += 10f
+        drawRect(color, Offset(0f, y), Size(d, minOf(dash, size.height - y)))
+        drawRect(color, Offset(size.width - d, y), Size(d, minOf(dash, size.height - y)))
+        y += step
     }
 }
 
@@ -173,15 +178,24 @@ fun ColumnScope.PhotosContent(state: LauncherState) {
                 Modifier.weight(1f).fillMaxWidth().padding(14.px),
                 verticalArrangement = Arrangement.spacedBy(14.px),
             ) {
-                PhotoFrame(state, Slot.Wide, focus == P_WIDE, Modifier.fillMaxWidth().aspectRatio(2.1f)) {
+                // Short screens: the wide frame is flatter and the squares take what's left.
+                val compact = ScreenScale.compact
+                PhotoFrame(state, Slot.Wide, focus == P_WIDE, Modifier.fillMaxWidth().aspectRatio(if (compact) 2.6f else 2.1f)) {
                     FlipButton("◀", Modifier.align(Alignment.CenterStart).padding(start = 8.px)) { store.next(Slot.Wide, -1) }
                     FlipButton("▶", Modifier.align(Alignment.CenterEnd).padding(end = 8.px)) { store.next(Slot.Wide, +1) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(14.px)) {
-                    PhotoFrame(state, Slot.Square1, focus == P_SQ1, Modifier.weight(1f).aspectRatio(1f))
-                    PhotoFrame(state, Slot.Square2, focus == P_SQ2, Modifier.weight(1f).aspectRatio(1f))
+                if (compact) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.px)) {
+                        PhotoFrame(state, Slot.Square1, focus == P_SQ1, Modifier.weight(1f).fillMaxHeight())
+                        PhotoFrame(state, Slot.Square2, focus == P_SQ2, Modifier.weight(1f).fillMaxHeight())
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.px)) {
+                        PhotoFrame(state, Slot.Square1, focus == P_SQ1, Modifier.weight(1f).aspectRatio(1f))
+                        PhotoFrame(state, Slot.Square2, focus == P_SQ2, Modifier.weight(1f).aspectRatio(1f))
+                    }
+                    Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.weight(1f))
             }
             Footer(state)
             }
@@ -214,7 +228,7 @@ private fun MenuBar(state: LauncherState, focused: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
-            .drawBehind { drawRect(t.bevel, Offset(0f, size.height - 2f), Size(size.width, 2f)) }
+            .drawBehind { drawRect(t.bevel, Offset(0f, size.height - 2.dpx), Size(size.width, 2.dpx)) }
             .padding(horizontal = 14.px, vertical = 6.px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.px),
@@ -243,7 +257,7 @@ private fun Footer(state: LauncherState) {
     Row(
         Modifier
             .fillMaxWidth()
-            .drawBehind { drawRect(t.bevel, Offset.Zero, Size(size.width, 2f)) }
+            .drawBehind { drawRect(t.bevel, Offset.Zero, Size(size.width, 2.dpx)) }
             .padding(horizontal = 14.px, vertical = 6.px),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -263,7 +277,8 @@ private fun Footer(state: LauncherState) {
 @Composable
 fun PhotoSpot(state: LauncherState, slot: Slot, focused: Boolean) {
     if (!state.photos.hasFrame(slot)) return
-    PhotoFrame(state, slot, focused, Modifier.fillMaxWidth().height(SPOT_HEIGHT.px))
+    val h = if (ScreenScale.compact) K95Size.Compact.SPOT_HEIGHT else SPOT_HEIGHT
+    PhotoFrame(state, slot, focused, Modifier.fillMaxWidth().height(h.px))
 }
 
 const val SPOT_HEIGHT = 140

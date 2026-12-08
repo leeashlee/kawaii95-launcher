@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.settings
 
+import app.kawaii95.launcher.util.GEAR
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,7 @@ fun BoxScope.SettingsWindow(panel: SettingsPanel) {
             .clickable(remember { MutableInteractionSource() }, indication = null) { panel.cancel() },
     )
     val title = when (panel.mode) {
-        SettingsPanel.Mode.Menu -> "⚙ settings.exe"
+        SettingsPanel.Mode.Menu -> "$GEAR settings.exe"
         SettingsPanel.Mode.Walls -> "✿ pick a wallpaper"
         SettingsPanel.Mode.Pets -> "♥ pick a pet"
         SettingsPanel.Mode.Tiles -> "✿ home tiles"
@@ -70,7 +71,7 @@ fun BoxScope.SettingsWindow(panel: SettingsPanel) {
         SettingsPanel.Mode.City -> "☁ weather city"
         SettingsPanel.Mode.Photos -> "✿ photos"
         SettingsPanel.Mode.RemoveFav -> "✿ remove photos"
-        SettingsPanel.Mode.Permissions -> "⚙ permissions"
+        SettingsPanel.Mode.Permissions -> "$GEAR permissions"
     }
     val small = panel.mode == SettingsPanel.Mode.City
     Win95Window(
