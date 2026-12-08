@@ -15,8 +15,8 @@ android {
         applicationId = "app.kawaii95.launcher"
         minSdk = 29
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
     }
 
     // Release key for the public build, read from keystore.properties at the repo root (gitignored,
@@ -105,11 +105,14 @@ abstract class PublicArt : DefaultTask() {
     @get:InputDirectory abstract val privateArt: DirectoryProperty
     @get:InputDirectory abstract val publicArt: DirectoryProperty
     @get:Input abstract val excluded: ListProperty<String>
+    /** Single files to keep from excluded folders (a few icons the app itself uses). */
+    @get:Input abstract val kept: ListProperty<String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
     @get:Inject abstract val fs: FileSystemOperations
     @TaskAction fun copy() {
         fs.sync {
             from(privateArt) { exclude(excluded.get()) }
+            from(privateArt) { include(kept.get()) }
             from(publicArt)
             into(outputDir)
         }
@@ -128,6 +131,9 @@ val publicArt = tasks.register<PublicArt>("publicArt") {
         // and the icon picker's folder is the whole pack.
         "icons/retro-all/**",
     ))
+    // The three Retro Girly icons programs/AppRoles.kt uses for mail, calendar and browser apps:
+    // icons the finished app shows, not the library.
+    kept.set(listOf("icons/retro-all/mail.png", "icons/retro-all/calendar.png", "icons/retro-all/internet.png"))
 }
 androidComponents {
     onVariants { variant ->
