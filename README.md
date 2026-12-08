@@ -51,13 +51,6 @@ there are no stickers. Retro Girly, the pets and the weather icons are the same 
   <img src="docs/screenshots/public-camp-programs.png" width="200" alt="Public build, Cozy Camp: Programs">
 </p>
 
-<p>
-  <img src="docs/screenshots/public-girly-home.png" width="200" alt="Public build, Retro Girly: Home">
-  <img src="docs/screenshots/public-girly-widgets.png" width="200" alt="Public build, Retro Girly: Widgets with the weather">
-  <img src="docs/screenshots/public-girly-photos.png" width="200" alt="Public build, Retro Girly: Photos with the theme pictures">
-  <img src="docs/screenshots/public-girly-programs.png" width="200" alt="Public build, Retro Girly: Programs">
-</p>
-
 These were taken on an emulated 480 × 800 phone with nothing set up but a weather city, so the
 step counter is empty and the photo frames show the theme pictures.
 
