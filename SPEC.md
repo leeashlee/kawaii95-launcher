@@ -59,10 +59,13 @@ Built from the Quick Dial starter's logic (store, caller, picker, hold timing), 
   edges, or a swipe) page through; past page 1 is Home, past page 11 is Widgets.
 - **Slot 01 is a normal contact** (owner's choice, 2026-12-08: no voicemail slot).
 - An empty slot shows a dashed "+" box. OK, a tap, `#` or a long-press opens the system picker
-  for **one phone number** (`ACTION_PICK` on `Phone.CONTENT_URI`, no permission needed).
-  Fallback, only if that picker is missing or its answer can't be read: pick a contact, ask for
-  `READ_CONTACTS`, then choose among its numbers. Saved in SharedPreferences `quick_dial`
-  (name, number, lookup key, label). With READ_CONTACTS granted, renamed contacts update on resume.
+  for **one phone number** (`ACTION_PICK` on `Phone.CONTENT_URI`, no permission needed; verified
+  on the AT-M140 2026-12-08, so the manifest has **no `READ_CONTACTS`**). Saved in SharedPreferences
+  `quick_dial` (name, number, lookup key, label). The name is the one at pick time: renaming the
+  contact doesn't update the slot (Change contact… does).
+  `dial/ContactPicker.kt` keeps a fallback for phones whose picker can't hand over a number (pick a
+  contact, ask `READ_CONTACTS`, choose among its numbers); it only works if the permission is added
+  back to the manifest. Without it the request is refused at once and a toast explains.
 - An assigned slot shows the contact's name and its initial in a pixel box. OK opens
   1 Call now · 2 Change contact… · 3 Clear slot.
 - **Hold a number key on any page to call a slot** (`HoldDial`). A quick tap still does the page's
@@ -75,8 +78,7 @@ Built from the Quick Dial starter's logic (store, caller, picker, hold timing), 
   with the number filled in.
 - The green Call key can't be used: the OEM always opens its dialer (see Keymap).
 - No emergency button (the owner doesn't want one).
-- To check on the phone: whether the picker ever asks for READ_CONTACTS (if never, drop it from
-  the manifest), and tune the 1.5 s second-digit window.
+- To check on the phone: tune the 1.5 s second-digit window.
 
 ### 2. Home
 - `♥ clock.exe` window: a big VT323 clock, the date, and the **pixel pet** (animated GIF,
