@@ -67,8 +67,8 @@ You need JDK 21 and the Android SDK (API 34).
 
 ```bash
 source scripts/env.sh        # sets JAVA_HOME / ANDROID_HOME (edit the paths for your machine)
-./gradlew :app:assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+./gradlew :app:assembleFullRelease
+adb install -r app/build/outputs/apk/full/release/app-full-release.apk
 ```
 
 Then press the Home key and pick **Kawaii 95** as the default home app. You can also do this
@@ -77,12 +77,29 @@ later from `Start › Home app…`.
 The release build is signed with the debug key, so it installs over a debug build.
 Measure performance on the release build, using `scripts/measure.sh`.
 
+### Two builds: full and public
+
+The two builds differ only in which art they pack in:
+
+| Build | Command | What's in it |
+|---|---|---|
+| **full** | `./gradlew :app:assembleFullRelease` | Everything in `assets/`. For your own phone only: never share this APK |
+| **public** | `./gradlew :app:assemblePublicRelease` | Only art whose license allows shipping it in an app. This is the one to release |
+
+In the public build, Cozy Camp uses pixel tiles made from the CC0 *Lucid Icons* and gingham
+wallpapers, instead of the personal-use Cozy Bakery pack. It has no stickers and no full icon
+library in the icon picker. Retro Girly, the pets and both weather packs are the same as in the
+full build. `app/build.gradle.kts` (`publicArt`) lists what is left out and why.
+
 ### The art isn't in this repo
 
 The icons, wallpapers, pets, stickers and weather icons come from purchased packs that can't be
-redistributed, so `assets/` is listed in `.gitignore`. Before building, put your own copy at the
-repo root. The `scripts/Import*.java` and `scripts/import-theme-pictures.sh` scripts rebuild it
-from the original pack folders.
+redistributed, so `assets/` is listed in `.gitignore`. Both builds need it. Before building, put
+your own copy at the repo root. The `scripts/Import*.java` and `scripts/import-theme-pictures.sh`
+scripts rebuild it from the original pack folders.
+
+`art-public/` *is* in the repo. It holds the public build's Cozy Camp tiles and wallpapers, all
+made from CC0 art by `scripts/MakePublicArt.java`.
 
 [ASSET-LICENSES.md](ASSET-LICENSES.md) lists every pack, its license, and which folder it
 goes in. If there is no app icon, the build uses a plain pixel-heart icon instead.
@@ -103,10 +120,55 @@ scripts/             asset importers, env.sh, measure.sh
 SPEC.md              full feature spec and the measured keymap
 ```
 
+## How it was made (AI disclosure)
+
+Most of the code in this repo was written by **Claude** (Anthropic's AI model), working
+through Claude Code. I directed the work, made every design decision, and tested each change
+on the phone. Read the code knowing that an AI wrote it: it was reviewed and used daily on a
+real phone, but it was not written by hand line by line.
+
+**What I did**
+
+- Came up with the idea, the look and the feature list (`SPEC.md`).
+- Designed both themes: colors and fonts (`design/tokens.json`), the HTML mockups in
+  `design/reference/`, and the icon mapping (`design/icon-map.json`).
+- Picked and bought the art packs, and chose which art goes where.
+- Tested every milestone on the AT-M140, reported bugs, and asked for changes until it felt right.
+- Took the screenshots and decided what goes in the repo and under which license.
+
+**What Claude did**
+
+- Wrote the Kotlin / Jetpack Compose app from the spec and mockups: pages, keypad and D-pad
+  handling, widgets, settings, the lock screen skin.
+- Wrote the asset import scripts in `scripts/` and the build and measuring scripts.
+- Wrote the outer-screen Magisk module and LSPosed hook in `subdisplay/`.
+- Built and installed it over `adb`, measured the keypad's keycodes, and fixed what came up.
+- Drafted docs such as this README, which I edited.
+
+Claude made none of the art, apart from the plain pixel-heart fallback icon (a small vector
+file written as code). Everything else comes from the packs credited below. Some sellers say
+their packs were made with AI tools: *Skyward Forecast* is AI-generated, *Cute Weather Icons* is
+marked AI-assisted, and the *Retro Girly* wallpapers are upscaled from generated originals.
+
 ## Credits
 
-Asset packs and fonts are credited in the app (`Start › Credits`) and in
-[ASSET-LICENSES.md](ASSET-LICENSES.md).
+The art comes from these packs, which I bought. If you like the look, please support the artists
+and buy your own copy:
+
+| Pack | Used for |
+|---|---|
+| [Cozy Bakery pixel app icon pack](https://www.etsy.com/uk/listing/4621324550/cozy-bakery-pixel-app-icon-pack-300) (Meloura Studio) | Cozy Camp icons, wallpaper and theme pictures |
+| [Retro Girly desktop icons](https://www.etsy.com/uk/listing/4599571159/retro-girly-desktop-icons-150-png) | Retro Girly icons, wallpaper, theme pictures and the app icon |
+| [Pixel icon set: cute kawaii pixel art](https://www.etsy.com/uk/listing/4445796244/pixel-icon-set-cute-kawaii-pixel-art) | Stickers (decorations) |
+| [Pixel Art Pets & Animations Pack](https://kibyra.itch.io/pixel-art-pets-animations-pack) (Kibyra) | The animated pets |
+| [Skyward Forecast](https://rexial.itch.io/skyward-forecast) | Cozy Camp weather icons |
+| [Cute Weather Icons](https://lucco-2912.itch.io/cute-weather-icons) (LUCCO2912) | Retro Girly weather icons |
+
+Everything else is free: the *Lucid Icons* by Midhil M (CC0), the fonts (SIL Open Font
+License), and weather data from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+
+The packs and fonts are also credited in the app (`Start › Credits`), and
+[ASSET-LICENSES.md](ASSET-LICENSES.md) has each license and the folder each pack goes in.
 
 ## License
 

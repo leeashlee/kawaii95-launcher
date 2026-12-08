@@ -1,7 +1,7 @@
 #!/bin/bash
 # On-phone performance check (phone unlocked, launcher in front, nobody touching it):
 # cold start, then each page idle for a while: frames drawn, CPU time, memory.
-# Measure the release build (`./gradlew :app:assembleRelease`): debug builds are several times slower.
+# Measure the release build (`./gradlew :app:assembleFullRelease`): debug builds are several times slower.
 #   scripts/measure.sh          Home only (20 s)
 #   scripts/measure.sh pages    Home, Widgets, Tools, Photos, Programs (15 s each)
 P=app.kawaii95.launcher

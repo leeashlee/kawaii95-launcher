@@ -1,3 +1,5 @@
+import javax.inject.Inject
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -36,11 +38,20 @@ android {
     buildFeatures {
         compose = true
     }
-    // Art lives in the repo-root assets/ folder (paid packs, never pushed; see ASSET-LICENSES.md).
-    // It is packed into the APK for personal installs only: don't publish this APK.
+    // Two builds that differ only in the art packed in (see ASSET-LICENSES.md):
+    //  - full:   everything in the repo-root assets/ folder. Personal installs only, never publish.
+    //  - public: only art whose license allows shipping it in an app, plus art-public/ (CC0
+    //            Lucid tiles and gingham wallpapers for Cozy Camp, made by scripts/MakePublicArt.java).
+    flavorDimensions += "art"
+    productFlavors {
+        create("full") { dimension = "art" }
+        create("public") { dimension = "art" }
+    }
     sourceSets {
-        getByName("main") {
+        getByName("full") {
             assets.srcDir(rootProject.file("assets"))
+        }
+        getByName("main") {
             // App icon: built from a purchased pack by scripts/MakeAppIcon.java into assets/app-icon
             // (gitignored). A clean checkout without it uses the plain pixel-heart icon instead.
             val privateIcon = rootProject.file("assets/app-icon/res")
@@ -69,9 +80,41 @@ abstract class CopyIconMap : DefaultTask() {
 val copyIconMap = tasks.register<CopyIconMap>("copyIconMap") {
     source.set(rootProject.layout.projectDirectory.file("design/icon-map.json"))
 }
+// The public build's art: assets/ minus what may not be shipped, plus art-public/.
+abstract class PublicArt : DefaultTask() {
+    @get:InputDirectory abstract val privateArt: DirectoryProperty
+    @get:InputDirectory abstract val publicArt: DirectoryProperty
+    @get:Input abstract val excluded: ListProperty<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+    @TaskAction fun copy() {
+        fs.sync {
+            from(privateArt) { exclude(excluded.get()) }
+            from(publicArt)
+            into(outputDir)
+        }
+    }
+}
+val publicArt = tasks.register<PublicArt>("publicArt") {
+    privateArt.set(rootProject.layout.projectDirectory.dir("assets"))
+    publicArt.set(rootProject.layout.projectDirectory.dir("art-public"))
+    excluded.set(listOf(
+        // Cozy Bakery (MelouraStudio): personal use only. Replaced by art-public/.
+        "icons/cozy/**", "icons/cozy-all/**", "wallpapers/wall-cozy.jpg", "wallpapers/cozy/**",
+        "photos-sample/cozy/**", "widgets/**",
+        // PIXEL ICONS set (stickers): personal use only.
+        "deco/**",
+        // Retro Girly: finished projects may ship its art, but not "the standalone asset library",
+        // and the icon picker's folder is the whole pack.
+        "icons/retro-all/**",
+    ))
+}
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyIconMap, CopyIconMap::outputDir)
+        if (variant.flavorName == "public") {
+            variant.sources.assets?.addGeneratedSourceDirectory(publicArt, PublicArt::outputDir)
+        }
     }
 }
 

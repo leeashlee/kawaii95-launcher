@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.credits
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import app.kawaii95.launcher.LauncherState
 import app.kawaii95.launcher.components.BevelButton
 import app.kawaii95.launcher.components.Win95Window
@@ -58,7 +60,9 @@ fun BoxScope.CreditsWindow(state: LauncherState) {
                     "Kawaii 95 is made with these lovely assets. Thank you!",
                     style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink),
                 )
-                Credits.forEach { c -> CreditEntry(c) }
+                val context = LocalContext.current
+                val shown = remember { Credits.filter { c -> c.asset == null || hasAsset(context, c.asset) } }
+                shown.forEach { c -> CreditEntry(c) }
             }
             BevelButton(
                 "OK",
@@ -90,3 +94,10 @@ private fun CreditEntry(c: Credit) {
         BasicText("✿ ${c.terms}", style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink))
     }
 }
+
+/** True if the APK has this asset file or a non-empty folder of that name. */
+private fun hasAsset(context: Context, path: String): Boolean = runCatching {
+    val parent = path.substringBeforeLast('/', "")
+    val name = path.substringAfterLast('/')
+    name in context.assets.list(parent).orEmpty()
+}.getOrDefault(false)
