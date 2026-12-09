@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import app.kawaii95.launcher.LauncherState
+import app.kawaii95.launcher.Page
+import app.kawaii95.launcher.util.GEAR
 import app.kawaii95.launcher.REQ_LOCATION
 import app.kawaii95.launcher.REQ_STEPS
 import app.kawaii95.launcher.home.DefaultHomeTiles
@@ -47,7 +49,7 @@ class SettingsPanel(
     private val scope: CoroutineScope,
     private val onClose: () -> Unit,
 ) {
-    enum class Mode { Menu, Walls, Pets, Tiles, TileApps, Weather, City, Photos, RemoveFav, Permissions }
+    enum class Mode { Menu, Walls, Pets, Tiles, TileApps, Weather, City, Photos, RemoveFav, Permissions, Pages }
 
     /** Photos pane rows. */
     enum class PhotoRow { Add, Folder, Theme, Remove, Unhide }
@@ -56,7 +58,7 @@ class SettingsPanel(
     enum class Source { Off, City, Here }
 
     enum class Row {
-        Theme, Wallpaper, Stickers, Pet, HomeTiles, LockScreen, WeatherCity, Units, StepGoal,
+        Theme, Wallpaper, Pages, Stickers, Pet, HomeTiles, LockScreen, WeatherCity, Units, StepGoal,
         NotesFolder, Photos, Permissions, KeyTester, HomeApp, Credits,
     }
 
@@ -90,6 +92,25 @@ class SettingsPanel(
         private set
     var favFocus by mutableIntStateOf(0)
         private set
+    /** Pages pane: focused row in [HIDEABLE_PAGES]. */
+    var pageFocus by mutableIntStateOf(0)
+        private set
+
+    fun pageLabel(p: Page) = when (p) {
+        Page.Dial -> "☎ Dial"
+        Page.Widgets -> "☁ Widgets"
+        Page.Tools -> "$GEAR Tools"
+        Page.Photos -> "✿ Photos"
+        else -> p.name
+    }
+
+    fun isPageShown(p: Page) = p !in s.hiddenPages
+
+    fun togglePage(i: Int) {
+        val p = HIDEABLE_PAGES.getOrNull(i) ?: return
+        pageFocus = i
+        state.setPageHidden(p, hide = isPageShown(p))
+    }
 
     fun photoLabel(r: PhotoRow) = when (r) {
         PhotoRow.Add -> "Add favourites…"
@@ -146,6 +167,7 @@ class SettingsPanel(
     fun value(r: Row): String = when (r) {
         Row.Theme -> state.theme.name
         Row.Wallpaper -> if (s.wallpaper) wallName(state.wallpaperPath) else "off"
+        Row.Pages -> "${state.visiblePages().size} / ${Page.entries.size}"
         Row.Stickers -> if (s.decorations) "on" else "off"
         Row.Pet -> s.pet
         Row.HomeTiles -> "${(0 until 9).count { s.tileApp(it) != null }} changed"
@@ -169,6 +191,7 @@ class SettingsPanel(
     fun label(r: Row): String = when (r) {
         Row.Theme -> "Theme"
         Row.Wallpaper -> "Wallpaper…"
+        Row.Pages -> "Pages…"
         Row.Stickers -> "Stickers"
         Row.Pet -> "Pet…"
         Row.HomeTiles -> "Home tiles…"
@@ -230,6 +253,7 @@ class SettingsPanel(
                 }
                 mode = Mode.Walls
             }
+            Row.Pages -> { pageFocus = 0; mode = Mode.Pages }
             Row.Stickers -> s.decorations = !s.decorations
             Row.Pet -> { petFocus = pets.indexOf(s.pet).coerceAtLeast(0); mode = Mode.Pets }
             Row.HomeTiles -> { tileSlot = 0; mode = Mode.Tiles }
@@ -538,6 +562,18 @@ class SettingsPanel(
                         if (release && i < n) openPerm(Perm.entries[i])
                     }
                     else -> if (ok && release) openPerm(Perm.entries[permFocus])
+                }
+            }
+            Mode.Pages -> {
+                val n = HIDEABLE_PAGES.size
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> if (down) pageFocus = (pageFocus - 1 + n) % n
+                    KeyEvent.KEYCODE_DPAD_DOWN -> if (down) pageFocus = (pageFocus + 1) % n
+                    in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                        val i = code - KeyEvent.KEYCODE_1
+                        if (release && i < n) togglePage(i)
+                    }
+                    else -> if (ok && release) togglePage(pageFocus)
                 }
             }
             Mode.City -> Unit

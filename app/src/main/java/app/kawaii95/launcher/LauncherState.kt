@@ -370,7 +370,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     /** Next app page; from the last one, round to Home. Focus lands on [row]'s left slot. */
     fun nextAppPage(row: Int = appFocus / 3) {
         if (appPage >= appPageCount - 1) {
-            showPage(Page.Home, fromRight = false, row = row)
+            showPage(pageAfter(Page.Programs), fromRight = false, row = row)
             return
         }
         appPage++
@@ -378,15 +378,57 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         appFocus = (row * 3).coerceAtMost(maxOf(0, appsOnPage.size - 1))
     }
 
-    /** Previous app page; from the first one, back to Tools. Focus lands on [row]'s right slot. */
+    /**
+     * Previous app page; from the first one, back to the page before Programs (Photos, or the
+     * nearest page left of it that is shown). Focus lands on [row]'s right slot.
+     */
     fun prevAppPage(row: Int = appFocus / 3) {
         pressed = -1
         if (appPage == 0) {
-            openPhotos(fromRight = true, row = row)
+            showPage(pageBefore(Page.Programs), fromRight = true, row = row)
             return
         }
         appPage--
         appFocus = row * 3 + 2 // earlier pages are always full
+    }
+
+    // ---- the page ring ---------------------------------------------------------------------------
+
+    /**
+     * The pages shown, left to right: [Page.entries] minus those hidden in Settings › Pages….
+     * Every page-to-page move goes through this list (via [pageAfter] / [pageBefore]): D-pad
+     * edges, swipes, taskbar arrows, Back and the taskbar dots.
+     */
+    fun visiblePages(): List<Page> {
+        val hidden = settings.hiddenPages
+        return Page.entries.filter { it !in hidden }
+    }
+
+    /** The shown page right of [p] in the ring (Programs → Home). Works for a hidden [p] too. */
+    fun pageAfter(p: Page): Page = step(p, +1)
+
+    /** The shown page left of [p] in the ring (Home → Programs). Works for a hidden [p] too. */
+    fun pageBefore(p: Page): Page = step(p, -1)
+
+    private fun step(p: Page, dir: Int): Page {
+        val all = Page.entries
+        val hidden = settings.hiddenPages
+        var i = p.ordinal
+        // Home and Programs can't be hidden, so this always stops.
+        do { i = (i + dir + all.size) % all.size } while (all[i] in hidden)
+        return all[i]
+    }
+
+    /** Settings › Pages…: show or hide [p]. Hiding the page you're on goes Home. */
+    fun setPageHidden(p: Page, hide: Boolean) {
+        val now = settings.hiddenPages
+        settings.hiddenPages = if (hide) now + p else now - p
+        if (page in settings.hiddenPages) {
+            page = Page.Home
+            focus = 0
+            taskbarFocus = -1
+            pressed = -1
+        }
     }
 
     /**
@@ -395,11 +437,10 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
      * Programs is Home.
      */
     fun prevPage() {
-        val n = Page.entries.size
-        showPage(Page.entries[(page.ordinal - 1 + n) % n], fromRight = true)
+        showPage(pageBefore(page), fromRight = true)
     }
     fun nextPage() {
-        showPage(Page.entries[(page.ordinal + 1) % Page.entries.size], fromRight = false)
+        showPage(pageAfter(page), fromRight = false)
     }
 
     /** Goes to [p]; [fromRight] = arriving from the page on its right, [row] = 0 top … 2 bottom. */
@@ -435,8 +476,9 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         Slot.ToolsSpot -> T_PHOTO
     }
 
-    /** Jumps to the page holding [slot] with that frame focused (after a move). */
+    /** Jumps to the page holding [slot] with that frame focused (after a move); never to a hidden page. */
     private fun showSlot(slot: Slot) {
+        if (slot.page in settings.hiddenPages) return
         startOpen = false
         pressed = -1
         page = slot.page
@@ -497,7 +539,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         }
     }
 
-    /** Back key: one page toward Home (Photos, Tools, Widgets, Dial, Home). Programs is next to Home, so straight there. */
+    /** Back key: one shown page toward Home (Photos, Tools, Widgets, Dial, Home). Programs is next to Home, so straight there. */
     private fun stepBack() {
         when (page) {
             Page.Home -> goHome()
@@ -525,11 +567,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         dialFocus = row * 3 + if (fromRight) 2 else 0
     }
 
-    /** Next grid page; from the last one, on to Widgets. */
+    /** Next grid page; from the last one, on to the next shown page (Widgets). */
     fun nextDialPage(row: Int = dialFocus / 3) {
         pressed = -1
         if (dialPage >= DIAL_PAGES - 1) {
-            openWidgets(fromRight = false, row = row)
+            showPage(pageAfter(Page.Dial), fromRight = false, row = row)
             return
         }
         dialPage++
@@ -540,7 +582,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     fun prevDialPage(row: Int = dialFocus / 3) {
         pressed = -1
         if (dialPage == 0) {
-            showPage(Page.Home, fromRight = true, row = row)
+            showPage(pageBefore(Page.Dial), fromRight = true, row = row)
             return
         }
         dialPage--
@@ -594,9 +636,16 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         )
     }
 
-    /** Calls [slot] (from a hold or the menu); an empty slot shows it on the Dial page instead. */
+    /**
+     * Calls [slot] (from a hold or the menu); an empty slot shows it on the Dial page instead,
+     * or, with the Dial page hidden, just says it's empty.
+     */
     private fun callSlot(slot: Int) {
         val entry = speedDial[slot]
+        if (entry == null && Page.Dial in settings.hiddenPages) {
+            toast("Slot %02d is empty".format(slot))
+            return
+        }
         if (entry == null) {
             showDialSlot(slot)
             toast("Slot %02d is empty · OK adds a contact".format(slot))
@@ -775,11 +824,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             KeyEvent.KEYCODE_DPAD_UP -> { if (down && focus >= 3) focus -= 3; return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) { if (focus <= 5) focus += 3 else if (first) enterTaskbar() }; return true }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (down) { if (focus % 3 > 0) focus -= 1 else if (first) openPrograms(focus / 3, fromRight = true) }
+                if (down) { if (focus % 3 > 0) focus -= 1 else if (first) showPage(pageBefore(Page.Home), fromRight = true, row = focus / 3) }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (down) { if (focus % 3 < 2) focus += 1 else if (first) openDial(fromRight = false, row = focus / 3) }
+                if (down) { if (focus % 3 < 2) focus += 1 else if (first) showPage(pageAfter(Page.Home), fromRight = false, row = focus / 3) }
                 return true
             }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
@@ -822,7 +871,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> { if (down && dialFocus >= 3) dialFocus -= 3; return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) { if (dialFocus <= 5) dialFocus += 3 else if (first) enterTaskbar() }; return true }
-            // Edges flip the grid page; past the first and last, on to Home and Widgets.
+            // Edges flip the grid page; past the first and last, on to the shown neighbours (Home, Widgets).
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (down) { if (col > 0) dialFocus -= 1 else if (first) prevDialPage() }
                 return true
@@ -858,11 +907,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (down) { if (f == W_RADIO) widgetFocus = W_STEPS else if (first) openDial(fromRight = true, row = if (top) 0 else 1) }
+                if (down) { if (f == W_RADIO) widgetFocus = W_STEPS else if (first) showPage(pageBefore(Page.Widgets), fromRight = true, row = if (top) 0 else 1) }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (down) { if (f == W_STEPS) widgetFocus = W_RADIO else if (first) openTools(false, if (top) 0 else 1) }
+                if (down) { if (f == W_STEPS) widgetFocus = W_RADIO else if (first) showPage(pageAfter(Page.Widgets), fromRight = false, row = if (top) 0 else 1) }
                 return true
             }
             KeyEvent.KEYCODE_POUND -> { if (up && !e.isCanceled && f == W_PHOTO) frameAction(Slot.WidgetsSpot); return true }
@@ -908,14 +957,14 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (down) {
                     if (g == 2 || g == 4) toolFocus = g - 1
-                    else if (first) openWidgets(fromRight = true, row = if (top) 0 else 1)
+                    else if (first) showPage(pageBefore(Page.Tools), fromRight = true, row = if (top) 0 else 1)
                 }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (down) {
                     if (g == 1 || g == 3) toolFocus = g + 1
-                    else if (first) openPhotos(fromRight = false, row = if (top) 0 else 1)
+                    else if (first) showPage(pageAfter(Page.Tools), fromRight = false, row = if (top) 0 else 1)
                 }
                 return true
             }
@@ -953,14 +1002,14 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (down) {
                     if (f == P_SQ2) photoFocus = P_SQ1
-                    else if (first) openTools(fromRight = true, row = if (f == P_SQ1) 1 else 0)
+                    else if (first) showPage(pageBefore(Page.Photos), fromRight = true, row = if (f == P_SQ1) 1 else 0)
                 }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (down) {
                     if (f == P_SQ1) photoFocus = P_SQ2
-                    else if (first) openPrograms(if (f == P_SQ2) 1 else 0)
+                    else if (first) showPage(pageAfter(Page.Photos), fromRight = false, row = if (f == P_SQ2) 1 else 0)
                 }
                 return true
             }
@@ -995,7 +1044,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> { if (down && appFocus >= 3) appFocus -= 3; return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) { if (appFocus + 3 < count) appFocus += 3 else if (first) enterTaskbar() }; return true }
-            // Edges flip the app page; left on the first page goes to Photos, right on the last round to Home.
+            // Edges flip the app page; left on the first page goes to the page before (Photos), right on the last round to Home.
             // Page flips only on the first key-down so a held key doesn't race through the pages.
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (down) { if (col > 0) appFocus -= 1 else if (first) prevAppPage() }

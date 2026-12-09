@@ -33,7 +33,19 @@
   on Home goes to Programs (its first app page), right on Programs' last app page goes back to Home,
   and the slide goes the short way round. Swipes and the taskbar wrap the same way.
   The widgets fill two pages (Widgets and Tools), because they don't fit one screen at full size.
-  The taskbar shows one pixel dot per page that exists (filled = current).
+  The taskbar shows one pixel dot per page that is shown (filled = current).
+- **Pages can be hidden** (Settings › Pages…, 2026-12-09): Dial, Widgets, Tools and Photos each
+  have a checkbox; Home and Programs always stay (Home is the base, Programs the way to every app).
+  A hidden page is skipped by everything that moves between pages: D-pad edges (also past Dial's
+  and Programs' last sub-page), swipes, the taskbar arrows and dots, and Back. The ring keeps its
+  order, so Programs stays one press left of Home. All of it goes through one list,
+  `LauncherState.visiblePages()` (with `pageAfter` / `pageBefore`). Hiding the page you're on
+  goes Home.
+  - **Dial hidden:** holding a number still calls a saved slot; holding an empty slot only shows
+    a short "Slot NN is empty" toast instead of opening the Dial page.
+  - **Widgets or Tools hidden:** a photo frame moved there stays saved (`k95_photos` › `slot_*`)
+    and is back when the page is shown again. Frames' "Move to…" lists only shown pages.
+  - **Photos hidden:** frames on Widgets/Tools keep working.
 - Edges keep the row: D-pad right on Home's right column lands on the window in that row of the
   next page, and so on in both directions.
 - Changing page slides the windows sideways (~220 ms); the status strip and taskbar stay put.
@@ -45,8 +57,8 @@
   again keeps flipping pages), up goes back into the page, Back leaves the taskbar. Any other key
   hands the focus back to the page and does its usual thing. The page hides its own focus ring
   meanwhile.
-- **Back** closes the open window or menu; otherwise it goes one page back toward Home (Photos,
-  Tools, Widgets, Dial, Home; Programs is next to Home, so from any app page it goes straight Home). The Home key always jumps straight to Home.
+- **Back** closes the open window or menu; otherwise it goes one shown page back toward Home (Photos,
+  Tools, Widgets, Dial, Home, skipping hidden ones; Programs is next to Home, so from any app page it goes straight Home). The Home key always jumps straight to Home.
   Long-press Back does nothing (never exits the launcher).
 - `#` and `*` are free for actions (see Dial). Confirm them with the M0 key tester.
 
@@ -254,7 +266,8 @@ the picture is copied to `files/user-art/wall-<id>.png`, centre-cropped to the s
 screen if bigger; smaller pixel art is kept and scaled up without smoothing. Saved as
 `file:user-art/<name>.png` in `wallpaper_camp`/`wallpaper_girly`, used by Home and the lock screen.
 Picking a theme wallpaper, another picture or "none" deletes the old file; after "none" that
-theme falls back to its default wallpaper), Stickers (decorations), Pet… (grid of the pets, only the focused one moves),
+theme falls back to its default wallpaper), Pages… (a checklist of Dial, Widgets, Tools and Photos; OK or
+1–4 shows/hides one, saved as `hidden_pages`; see Navigation), Stickers (decorations), Pet… (grid of the pets, only the focused one moves),
 Home tiles… (pick a slot, then an app from the Programs list, or "default tile"), Weather… (off,
 a typed city, or my location), Units (°C/°F), Step goal (3000–15000; ◀ ▶ or OK), Notes folder…, Permissions…
 (step counter, brightness, silent mode: shows each one's state, OK opens the system page),
