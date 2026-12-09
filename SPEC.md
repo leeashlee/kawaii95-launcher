@@ -506,5 +506,5 @@ OEM code keeps handling all behavior. The theme can be switched with Magisk's Ac
 re-applied after reboot. Build, install and linking instructions are in `subdisplay/README.md`.
 
 Status:
-- **Done:** idle screen (clock at 86 px plus pet) and charging screen, in both themes.
-- **Not yet styled:** call, missed call, SMS, music, radio and alarm/timer screens.
+- **Done:** idle screen (clock at 86 px plus pet), charging screen and music screen, in both themes.
+- **Not yet styled:** call, missed call, SMS, radio and alarm/timer screens.
