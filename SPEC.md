@@ -160,7 +160,10 @@ Built from the Quick Dial starter's logic (store, caller, picker, hold timing), 
 - **Every launchable installed app** (`queryIntentActivities` for MAIN/LAUNCHER), sorted
   A–Z, 9 per page in the same tiles as Home. ◀ ▶ paging and the "page 1 / 3" label. Other
   launchers' home screens and Kawaii 95 itself are left out. The list refreshes on its own when
-  apps are installed or removed (`LauncherApps.Callback`).
+  apps are installed or removed (`LauncherApps.Callback`). When an app is uninstalled, its Home
+  tile goes back to the default, its properties override is dropped (with its custom icon file,
+  if any, under `filesDir`), and an open properties window for it closes. Only apps the package
+  manager confirms are gone are forgotten, so one that is briefly unavailable keeps its settings.
 - Keys: 1–9 open the app in that slot, OK opens the focused one. D-pad left/right on the edges
   flips the app page; left on the first app page goes back to Photos, right on the last one wraps
   round to Home. Swipes do the same. Left on Home's left column lands here (first app page, right
@@ -182,8 +185,11 @@ Built from the Quick Dial starter's logic (store, caller, picker, hold timing), 
   1 Rename (empty = the app's own name; the keypad's OK or the keyboard's ✓ saves),
   2 Change icon (a grid of the theme's icons: its hand-picked set, then the whole purchased pack
   from `assets/icons/<theme>-all`; if the other theme's pack has the same file name, that theme
-  follows along), 3 Reset to default. Back steps out. Saved in SharedPreferences
-  (`k95_app_overrides`, keyed by activity).
+  follows along), 3 Reset to default, 4 App info (Android's own app page), 5 Uninstall (the
+  system's uninstall dialog, which asks first; needs `REQUEST_DELETE_PACKAGES`). Uninstall is
+  greyed out, skipped by the D-pad and ignored by its number key for system apps that can't be
+  removed (`FLAG_SYSTEM` without `FLAG_UPDATED_SYSTEM_APP`). Back steps out. Saved in
+  SharedPreferences (`k95_app_overrides`, keyed by activity).
 - Stickers like Home's, with their own set per theme (Camp: stars folder on the title bar, duck on
   the right edge, plant on the taskbar; Girly: strawberry folder, cloud, butterfly folder). They follow
   the decorations on/off setting and slide with the page.

@@ -311,19 +311,27 @@ private fun TaskbarButton(label: String, focused: Boolean, onClick: () -> Unit) 
 
 /** A row of the Start menu. */
 @Composable
-fun MenuRow(label: String, focused: Boolean, onClick: () -> Unit, trailing: (@Composable RowScope.() -> Unit)? = null) {
+fun MenuRow(
+    label: String,
+    focused: Boolean,
+    onClick: () -> Unit,
+    /** false: greyed out and not tappable (callers also skip it with the keys). */
+    enabled: Boolean = true,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
     val t = LocalK95.current
     Row(
         Modifier
             .fillMaxWidth()
             .drawBehind { if (focused) drawRect(t.selected) }
             .dottedRing(focused, t.ring, offset = -3)
-            .clickable(onClick = onClick)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.px, vertical = 10.px),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (label.isNotEmpty()) {
-            BasicText(label, style = k95Text(K95Fonts.body, K95Size.BODY, t.ink), modifier = Modifier.weight(1f))
+            val ink = if (enabled) t.ink else t.ink.copy(alpha = 0.4f)
+            BasicText(label, style = k95Text(K95Fonts.body, K95Size.BODY, ink), modifier = Modifier.weight(1f))
         }
         trailing?.invoke(this)
     }

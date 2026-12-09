@@ -26,6 +26,10 @@ class AppOverrides(context: Context) {
         }.getOrNull()
     }
 
+    /** Every app with an override. */
+    fun components(): List<ComponentName> =
+        prefs.all.keys.mapNotNull(ComponentName::unflattenFromString)
+
     fun set(c: ComponentName, o: AppOverride?) {
         if (o == null || o.isEmpty) {
             prefs.edit().remove(key(c)).commit() // written now: rare, tiny, and must survive the app being killed
