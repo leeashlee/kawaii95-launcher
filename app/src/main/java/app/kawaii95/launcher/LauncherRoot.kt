@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -55,14 +56,19 @@ import app.kawaii95.launcher.widgets.WidgetsContent
 fun LauncherRoot(state: LauncherState) {
     Box(Modifier.fillMaxSize()) {
         Background(if (state.wallpaperOn) state.wallpaperPath else null, Modifier.fillMaxSize().cached())
-        PageFrame(state)
-        if (state.startOpen) StartMenu(state)
-        if (state.creditsOpen) CreditsWindow(state)
-        state.editor?.let { AppEditorWindow(it) }
-        state.settingsPanel?.let { SettingsWindow(it) }
-        state.frameMenu?.let { FrameMenuWindow(it) }
-        state.dialMenu?.let { DialMenuWindow(it) }
-        state.holdDial.pending.takeIf { it.isNotEmpty() }?.let { HoldChip(it) }
+        // Phones with an on-screen navigation bar (many flip phones have soft keys): the wallpaper
+        // runs behind it, but the pages and windows stop above it so it never covers the taskbar.
+        // On phones without one (the AT-M140) the inset is 0.
+        Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+            PageFrame(state)
+            if (state.startOpen) StartMenu(state)
+            if (state.creditsOpen) CreditsWindow(state)
+            state.editor?.let { AppEditorWindow(it) }
+            state.settingsPanel?.let { SettingsWindow(it) }
+            state.frameMenu?.let { FrameMenuWindow(it) }
+            state.dialMenu?.let { DialMenuWindow(it) }
+            state.holdDial.pending.takeIf { it.isNotEmpty() }?.let { HoldChip(it) }
+        }
     }
 }
 

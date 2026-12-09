@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,7 +52,8 @@ import app.kawaii95.launcher.util.px
 fun LockScreen(lock: LockActivity, pet: String, wallpaper: String?) {
     Box(Modifier.fillMaxSize()) {
         Background(wallpaper, Modifier.fillMaxSize().cached())
-        Column(Modifier.fillMaxSize()) {
+        // Stop above an on-screen navigation bar (0 on phones without one); the wallpaper runs behind it.
+        Column(Modifier.fillMaxSize().navigationBarsPadding()) {
             StatusStrip(label = "♥ kawaii95", showTime = false)
             Column(
                 Modifier
