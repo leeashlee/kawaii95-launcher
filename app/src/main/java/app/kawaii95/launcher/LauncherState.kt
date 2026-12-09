@@ -6,6 +6,7 @@ import androidx.core.app.ActivityCompat
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.view.KeyEvent
 import android.widget.Toast
@@ -255,10 +256,41 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 ed.app = list[i]
                 appPage = i / APPS_PER_PAGE
                 appFocus = i % APPS_PER_PAGE
+            } else {
+                editor = null // its app was uninstalled
             }
         }
+        forgetRemovedApps(list)
         appPage = appPage.coerceIn(0, appPageCount - 1)
         appFocus = appFocus.coerceIn(0, maxOf(0, appsOnPage.size - 1))
+    }
+
+    /**
+     * Drops Home tiles and properties overrides of apps that are no longer installed. An app missing
+     * from [list] is only forgotten once the package manager confirms its activity is gone, so an app
+     * that is briefly unavailable (SD card, mid-update) or merely hidden keeps its settings.
+     */
+    private fun forgetRemovedApps(list: List<AppEntry>) {
+        val listed = list.mapTo(HashSet()) { it.component }
+        val pm = context.packageManager
+        fun gone(c: ComponentName) = c !in listed && try {
+            @Suppress("DEPRECATION") // = MATCH_DISABLED_COMPONENTS, which needs Android 7
+            pm.getActivityInfo(c, PackageManager.GET_DISABLED_COMPONENTS)
+            false
+        } catch (_: PackageManager.NameNotFoundException) {
+            true
+        }
+        for (slot in 0 until 9) {
+            val c = settings.tileApp(slot) ?: continue
+            if (gone(c)) settings.setTileApp(slot, null)
+        }
+        val overrides = catalog.overrides
+        for (c in overrides.components()) {
+            if (!gone(c)) continue
+            val o = overrides.get(c)
+            overrides.set(c, null)
+            listOfNotNull(o?.camp, o?.girly).distinct().forEach { app.kawaii95.launcher.art.UserArt.delete(context, it) }
+        }
     }
 
     /** Start › Settings…, or Home's tile picker. */

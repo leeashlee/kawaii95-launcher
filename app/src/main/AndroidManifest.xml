@@ -28,6 +28,10 @@
          dial/ContactPicker.kt. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
+    <!-- Programs › properties › Uninstall: opens the system's own uninstall dialog (it still asks
+         first). Normal permission, no prompt. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- A launcher must see every launchable app (Android 11+ package visibility). -->
     <queries>
         <intent>

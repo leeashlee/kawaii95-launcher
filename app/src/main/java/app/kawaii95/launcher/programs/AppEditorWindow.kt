@@ -105,8 +105,15 @@ private fun MenuPane(editor: AppEditor) {
                     AppEditor.Row.Rename -> "Rename…"
                     AppEditor.Row.Icon -> "Change icon…"
                     AppEditor.Row.Reset -> if (editor.app.customized) "Reset to default" else "Reset (nothing changed)"
+                    AppEditor.Row.AppInfo -> "App info…"
+                    AppEditor.Row.Uninstall -> if (editor.canUninstall) "Uninstall…" else "Uninstall (system app)"
                 }
-                MenuRow("${i + 1}  $label", focused = editor.row == i, onClick = { editor.activate(r) })
+                MenuRow(
+                    "${i + 1}  $label",
+                    focused = editor.row == i,
+                    onClick = { editor.activate(r) },
+                    enabled = editor.enabled(r),
+                )
             }
         }
         BasicText("Back closes", style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink))

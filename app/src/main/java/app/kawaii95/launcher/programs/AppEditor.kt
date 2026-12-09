@@ -2,12 +2,17 @@ package app.kawaii95.launcher.programs
 
 import app.kawaii95.launcher.components.ArtAssets
 import app.kawaii95.launcher.art.UserArt
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
-import android.widget.Toast
+import android.provider.Settings as SystemSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +27,7 @@ const val PICKER_COLUMNS = 4
 /**
  * The properties window for one app (Programs: `#` or long-press a tile): rename it, pick its icon
  * from the theme's full pack, or reset it. Changes are saved in [AppOverrides] right away.
+ * It also opens Android's own App info page and uninstall dialog for the app.
  */
 class AppEditor(
     app: AppEntry,
@@ -34,7 +40,7 @@ class AppEditor(
     private val scope: CoroutineScope? = null,
 ) {
     enum class Mode { Menu, Rename, Icons }
-    enum class Row { Rename, Icon, Reset }
+    enum class Row { Rename, Icon, Reset, AppInfo, Uninstall }
 
     /** Kept fresh when the app list reloads after a change. */
     var app by mutableStateOf(app)
@@ -49,6 +55,20 @@ class AppEditor(
     /** Icon grid focus: 0 = "+ My picture…", then [icons] (i - 1). */
     var iconFocus by mutableIntStateOf(0)
         private set
+
+    /**
+     * Android refuses to uninstall a system app that was never updated (FLAG_SYSTEM without
+     * FLAG_UPDATED_SYSTEM_APP); "Uninstall" is greyed out for those. An updated one can go back to
+     * its factory version, so it stays on.
+     */
+    val canUninstall: Boolean = try {
+        val flags = context.packageManager.getApplicationInfo(app.component.packageName, 0).flags
+        flags and ApplicationInfo.FLAG_SYSTEM == 0 || flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    fun enabled(r: Row) = r != Row.Uninstall || canUninstall
 
     private val current get() = catalog.overrides.get(app.component) ?: AppOverride()
 
@@ -73,6 +93,22 @@ class AppEditor(
                 UserArt.delete(context, o.girly)
                 catalog.refresh()
             }
+            Row.AppInfo -> open(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()), "Can't open App info")
+            // The system dialog asks first. Once the app is gone, AppCatalog.watch reloads the list and
+            // LauncherState.updateApps closes this window and forgets the app's tile and override.
+            Row.Uninstall -> if (canUninstall) open(Intent(Intent.ACTION_DELETE, packageUri()), "Can't uninstall ${app.label}")
+        }
+    }
+
+    private fun packageUri() = Uri.parse("package:${app.component.packageName}")
+
+    private fun open(intent: Intent, failed: String) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, failed, Toast.LENGTH_SHORT).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(context, failed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -158,19 +194,27 @@ class AppEditor(
             Mode.Menu -> {
                 val rows = Row.entries
                 when (code) {
-                    KeyEvent.KEYCODE_DPAD_UP -> if (down) row = (row - 1 + rows.size) % rows.size
-                    KeyEvent.KEYCODE_DPAD_DOWN -> if (down) row = (row + 1) % rows.size
+                    KeyEvent.KEYCODE_DPAD_UP -> if (down) step(-1)
+                    KeyEvent.KEYCODE_DPAD_DOWN -> if (down) step(+1)
                     KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_STAR ->
                         if (up && !e.isCanceled) onClose()
                     in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
                         val i = code - KeyEvent.KEYCODE_1
-                        if (up && i < rows.size) activate(rows[i])
+                        if (up && i < rows.size && enabled(rows[i])) activate(rows[i])
                     }
-                    else -> if (ok && up && !e.isCanceled) activate(rows[row])
+                    else -> if (ok && up && !e.isCanceled && enabled(rows[row])) activate(rows[row])
                 }
                 return true
             }
         }
+    }
+
+    /** Moves the menu focus up or down (wrapping), skipping greyed-out rows. */
+    private fun step(dir: Int) {
+        val rows = Row.entries
+        var r = row
+        do { r = (r + dir + rows.size) % rows.size } while (!enabled(rows[r]) && r != row)
+        row = r
     }
 
     // ---- icon lists -------------------------------------------------------------------------
