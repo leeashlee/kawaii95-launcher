@@ -268,7 +268,7 @@ screen if bigger; smaller pixel art is kept and scaled up without smoothing. Sav
 Picking a theme wallpaper, another picture or "none" deletes the old file; after "none" that
 theme falls back to its default wallpaper), Pages… (a checklist of Dial, Widgets, Tools and Photos; OK or
 1–4 shows/hides one, saved as `hidden_pages`; see Navigation), Stickers (decorations), Pet… (grid of the pets, only the focused one moves),
-Home tiles… (pick a slot, then an app from the Programs list, or "default tile"), Weather… (off,
+Home tiles… (pick a slot, then an app from the Programs list, or "default tile"), Lock screen (on/off), Weather… (off,
 a typed city, or my location), Units (°C/°F), Step goal (3000–15000; ◀ ▶ or OK), Notes folder…, Permissions…
 (step counter, brightness, silent mode: shows each one's state, OK opens the system page),
 Key tester, Home app…, Credits.

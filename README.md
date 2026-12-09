@@ -39,15 +39,19 @@ wallpaper, with no stickers. Everything else is the same.
 
 ## Pages
 
-`Home · Widgets · Tools · Photos · Programs`, in a ring. Move with the D-pad or by swiping.
+`Home · Dial · Widgets · Tools · Photos · Programs`, in a ring. Move with the D-pad or by swiping.
 
 - **Home**: clock with an animated pet, 9 app tiles (keys **1–9**), and a Start menu
+- **Dial**: 99 speed-dial slots; hold a number key anywhere to call one
 - **Widgets**: weather, step counter, radio
 - **Tools**: notes, flashlight, magnifier, sound mode, brightness
 - **Photos**: frames that flip through your favourite photos
-- **Programs**: all your apps, 9 per page, with pixel icons you can change
+- **Programs**: all your apps, 9 per page. Press `#` on one for its properties: rename it, give it
+  a pixel icon or your own picture, open its App info, or uninstall it
 
-Everything else is in `✿ Start › Settings…`.
+Everything else is in `✿ Start › Settings…`: theme, wallpaper (a theme one, none, or your own
+picture), which pages to show (Dial, Widgets, Tools and Photos can be hidden; Home and Programs
+always stay), stickers, pet, Home tiles, lock screen, weather and more.
 
 ## Privacy
 
