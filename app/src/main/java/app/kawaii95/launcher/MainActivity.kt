@@ -1,5 +1,6 @@
 package app.kawaii95.launcher
 
+import android.annotation.SuppressLint
 import android.view.WindowManager
 import android.os.Build
 import android.content.BroadcastReceiver
@@ -180,6 +181,9 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    // Lint's RestrictedApi flags this because androidx's ComponentActivity re-declares
+    // dispatchKeyEvent as library-internal; we override the public android.app.Activity method.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (state.screen == Screen.KeyTester) {
             KeyLog.key(event)

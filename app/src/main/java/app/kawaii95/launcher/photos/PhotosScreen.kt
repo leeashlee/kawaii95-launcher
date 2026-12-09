@@ -23,10 +23,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,7 +36,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -67,11 +66,11 @@ import app.kawaii95.launcher.widgets.WhileStarted
 fun PhotoView(ref: PhotoRef?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val image by produceState<ImageBitmap?>(
-        initialValue = ref?.let { PhotoBitmaps.cached(it, size.width, size.height) },
-        ref?.key, size,
-    ) {
-        value = if (ref == null || size.width == 0) null else PhotoBitmaps.load(context, ref, size.width, size.height)
+    // remember + LaunchedEffect is what produceState does; written out because Compose lint's
+    // ProduceStateDoesNotAssignValue misreads the producer lambda here.
+    var image by remember { mutableStateOf(ref?.let { PhotoBitmaps.cached(it, size.width, size.height) }) }
+    LaunchedEffect(ref?.key, size) {
+        image = if (ref == null || size.width == 0) null else PhotoBitmaps.load(context, ref, size.width, size.height)
     }
     Canvas(modifier.onSizeChanged { size = it }) {
         val img = image ?: return@Canvas

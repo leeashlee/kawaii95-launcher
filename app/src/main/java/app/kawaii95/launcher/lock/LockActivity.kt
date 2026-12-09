@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.lock
 
+import android.annotation.SuppressLint
 import app.kawaii95.launcher.util.ScreenScale
 import app.kawaii95.launcher.util.atLeastM
 import app.kawaii95.launcher.util.secure
@@ -188,6 +189,9 @@ class LockActivity : ComponentActivity() {
 
     // ---- keys --------------------------------------------------------------------------------------
 
+    // Lint's RestrictedApi flags this because androidx's ComponentActivity re-declares
+    // dispatchKeyEvent as library-internal; we override the public android.app.Activity method.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
         val up = event.action == KeyEvent.ACTION_UP && !event.isCanceled
