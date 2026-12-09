@@ -119,7 +119,8 @@ class PhotoStore(private val context: Context, private val settings: Settings) {
     }
 
     fun hasFrame(s: Slot) = s in frames
-    fun freeSlots(): List<Slot> = Slot.entries.filter { it !in frames }
+    /** Empty places a frame can move to; pages hidden in Settings › Pages… are left out. */
+    fun freeSlots(): List<Slot> = Slot.entries.filter { it !in frames && it.page !in settings.hiddenPages }
 
     /** The photo a frame shows, or null when there is no frame or no photos at all. */
     fun photoFor(s: Slot): PhotoRef? {

@@ -71,8 +71,8 @@ private const val SLIDE_MS = 220
 
 /** What the content area shows: a launcher page, and for Programs / Dial which of its sub-pages. */
 private data class PageKey(val page: Page, val appPage: Int) {
-    /** Left-to-right position, so a slide knows its direction. */
-    val pos get() = page.ordinal * 1000 + appPage
+    /** Left-to-right position among the [shown] pages, so a slide knows its direction. */
+    fun pos(shown: List<Page>) = shown.indexOf(page) * 1000 + appPage
 }
 
 /**
@@ -114,13 +114,14 @@ private fun PageFrame(state: LauncherState) {
                         ) { _, amount -> dx += amount }
                     },
                 transitionSpec = {
-                    // The pages form a ring: Home sits to the right of Programs.
+                    // The shown pages form a ring: the first (Home) sits to the right of the last (Programs).
+                    val shown = state.visiblePages()
                     val from = initialState.page
                     val to = targetState.page
                     val dir = when {
-                        from == Page.Programs && to == Page.Home -> 1
-                        from == Page.Home && to == Page.Programs -> -1
-                        targetState.pos > initialState.pos -> 1
+                        from == shown.last() && to == shown.first() -> 1
+                        from == shown.first() && to == shown.last() -> -1
+                        targetState.pos(shown) > initialState.pos(shown) -> 1
                         else -> -1
                     }
                     // Travel one content width plus the screen margin, so a page leaves exactly at the edge.
@@ -146,9 +147,10 @@ private fun PageFrame(state: LauncherState) {
                 }
             }
             Box {
+                val shown = state.visiblePages()
                 Taskbar(
-                    pageCount = Page.entries.size,
-                    pageIndex = state.page.ordinal,
+                    pageCount = shown.size,
+                    pageIndex = shown.indexOf(state.page).coerceAtLeast(0),
                     startFocused = state.startOpen,
                     onStart = { if (state.startOpen) state.closeStart() else state.openStart() },
                     onBack = state::prevPage,

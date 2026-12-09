@@ -40,6 +40,7 @@ import app.kawaii95.launcher.components.BevelButton
 import app.kawaii95.launcher.components.CoverAssetImage
 import app.kawaii95.launcher.components.MenuRow
 import app.kawaii95.launcher.components.PixelGif
+import app.kawaii95.launcher.components.PixelGrid
 import app.kawaii95.launcher.components.Win95Window
 import app.kawaii95.launcher.components.dottedRing
 import app.kawaii95.launcher.components.k95Text
@@ -72,6 +73,7 @@ fun BoxScope.SettingsWindow(panel: SettingsPanel) {
         SettingsPanel.Mode.Photos -> "✿ photos"
         SettingsPanel.Mode.RemoveFav -> "✿ remove photos"
         SettingsPanel.Mode.Permissions -> "$GEAR permissions"
+        SettingsPanel.Mode.Pages -> "✿ pages"
     }
     val small = panel.mode == SettingsPanel.Mode.City
     Win95Window(
@@ -100,6 +102,7 @@ fun BoxScope.SettingsWindow(panel: SettingsPanel) {
                     Hint("OK removes it: favourites lose the launcher's copy, folder photos and theme pictures are hidden · Back")
                 }
                 SettingsPanel.Mode.Permissions -> PermissionsPane(panel)
+                SettingsPanel.Mode.Pages -> PagesPane(panel)
             }
         }
     }
@@ -337,6 +340,49 @@ private fun ColumnScope.PhotosPane(panel: SettingsPanel) {
         }
     }
     Hint("OK · Back")
+}
+
+/** A Win95 checkbox: a sunken white square, ticked when [checked]. */
+@Composable
+private fun CheckBox(checked: Boolean) {
+    val t = LocalK95.current
+    Box(
+        Modifier.padding(start = 8.px).size(26.px).win95Box(t.paper, t.ink, t.bevel, raised = false),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) PixelGrid(TICK, t.ink, t.ink, scale = 2)
+    }
+}
+
+/** The Win95 checkbox tick, 7×7. */
+private val TICK = listOf(
+    "......#",
+    ".....##",
+    "#...###",
+    "##.###.",
+    "#####..",
+    ".###...",
+    "..#....",
+)
+
+@Composable
+private fun ColumnScope.PagesPane(panel: SettingsPanel) {
+    Column(Modifier.weight(1f)) {
+        MenuRow("   ♥ Home", focused = false, onClick = {}) { Value("always") }
+        HIDEABLE_PAGES.forEachIndexed { i, p ->
+            MenuRow("${i + 1}  ${panel.pageLabel(p)}", focused = panel.pageFocus == i, onClick = { panel.togglePage(i) }) {
+                CheckBox(panel.isPageShown(p))
+            }
+        }
+        MenuRow("   ⌂ Programs", focused = false, onClick = {}) { Value("always") }
+        Column(Modifier.padding(top = 14.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
+            Hint("Hidden pages are skipped by the D-pad, swipes, the taskbar arrows and Back.")
+            Hint("Home and Programs always stay: Programs is the way to every app.")
+            Hint("Dial hidden: holding a number still calls its saved contact.")
+            Hint("Photo frames on a hidden page are kept and come back with it.")
+        }
+    }
+    Hint("OK or 1–4 shows/hides · Back")
 }
 
 @Composable

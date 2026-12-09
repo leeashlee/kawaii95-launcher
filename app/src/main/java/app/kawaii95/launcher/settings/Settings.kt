@@ -4,10 +4,14 @@ import android.content.ComponentName
 import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import app.kawaii95.launcher.Page
 import app.kawaii95.launcher.theme.K95Colors
 import app.kawaii95.launcher.theme.K95Themes
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
+
+/** The pages Settings › Pages… can turn off, in ring order. */
+val HIDEABLE_PAGES = listOf(Page.Dial, Page.Widgets, Page.Tools, Page.Photos)
 
 /**
  * Every user setting, saved in the "k95" SharedPreferences. Each value is also Compose state, so
@@ -40,6 +44,22 @@ class Settings(context: Context) {
     var weatherHere by bool("weather_here", false)
 
     var stepGoal by int("step_goal", 6000)
+
+    /**
+     * Pages turned off in Settings › Pages… ([Page.name]s). Only [HIDEABLE_PAGES] can be hidden:
+     * Home is the base and Programs the only way to every app.
+     */
+    private val hiddenState = mutableStateOf(
+        prefs.getStringSet("hidden_pages", emptySet()).orEmpty()
+            .mapNotNull { n -> HIDEABLE_PAGES.firstOrNull { it.name == n } }.toSet()
+    )
+    var hiddenPages: Set<Page>
+        get() = hiddenState.value
+        set(v) {
+            val keep = v.filter { it in HIDEABLE_PAGES }.toSet()
+            hiddenState.value = keep
+            prefs.edit().putStringSet("hidden_pages", keep.map { it.name }.toSet()).apply()
+        }
 
     /** Notes widget: the folder picked through the system file picker (a tree URI), and its name. */
     var notesTree by string("notes_tree", "")
