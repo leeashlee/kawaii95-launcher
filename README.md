@@ -55,8 +55,9 @@ always stay), stickers, pet, Home tiles, lock screen, weather and more.
 
 ## Privacy
 
-No analytics, no ads, no Google Play Services. The only network call is the weather, which you
-can turn off. Photos and notes are read only from what you pick yourself.
+No analytics, no ads, no Google Play Services. Two network calls, both easy to turn off: the
+weather, and a once-a-day check for a newer release (Settings › Updates; it only tells you, it
+never downloads or installs anything). Photos and notes are read only from what you pick yourself.
 
 ## Other phones
 

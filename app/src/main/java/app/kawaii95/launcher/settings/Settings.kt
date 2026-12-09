@@ -45,6 +45,9 @@ class Settings(context: Context) {
 
     var stepGoal by int("step_goal", 6000)
 
+    /** Ask GitHub once a day whether a newer release exists (see update/UpdateChecker). On by default. */
+    var updateCheck by bool("update_check", true)
+
     /**
      * Pages turned off in Settings › Pages… ([Page.name]s). Only [HIDEABLE_PAGES] can be hidden:
      * Home is the base and Programs the only way to every app.

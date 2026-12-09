@@ -213,12 +213,13 @@ private fun BoxScope.StartMenu(state: LauncherState) {
             .width(330.px),
     ) {
         Column(Modifier.padding(6.px)) {
-            StartItem.entries.forEachIndexed { i, item ->
+            state.startItems.forEachIndexed { i, item ->
                 val label = when (item) {
                     StartItem.Settings -> "Settings…"
                     StartItem.Theme -> "Theme: ${t.name}"
                     StartItem.Credits -> "Credits"
                     StartItem.HomeApp -> "Home app…"
+                    StartItem.Update -> "⬆ Update ${state.updates.available?.version.orEmpty()}"
                 }
                 MenuRow("${i + 1}  $label", focused = state.startFocus == i, onClick = { state.activateStart(item) })
             }

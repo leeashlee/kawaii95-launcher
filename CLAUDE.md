@@ -7,7 +7,7 @@ It comes in two themes: **Cozy Camp** (sage and peach) and **Retro Girly** (pink
 The owner (AshLee) is a game developer and designer. She works in Godot normally, so
 explain Android-specific steps briefly when you hit them. She values **open source,
 privacy and user freedom**: no analytics, no Google Play Services, no network calls
-except where a feature clearly needs one (weather), and that one has to be easy to turn off.
+except where a feature clearly needs one (weather, the update notice), and each one has to be easy to turn off.
 
 Read `SPEC.md` for the full feature spec, and `design/tokens.json` for colors and fonts.
 The visual reference is in `design/reference/*.dc.html` (HTML mockups; read them as a

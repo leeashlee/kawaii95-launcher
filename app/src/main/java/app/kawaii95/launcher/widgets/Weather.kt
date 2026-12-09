@@ -33,7 +33,7 @@ data class WeatherNow(val tempC: Double, val code: Int, val isDay: Boolean, val 
 
 /**
  * weather.exe data from Open-Meteo (open-meteo.com): free, no account, no API key.
- * The only network use in the launcher. Nothing is fetched while weather is off (Settings).
+ * One of two network uses in the launcher (the other is update/UpdateChecker). Nothing is fetched while weather is off (Settings).
  *
  * The place is either a typed city (looked up once) or, with "my location", the phone's rough
  * position from Android's own location service (no Google Play Services), asked only when the

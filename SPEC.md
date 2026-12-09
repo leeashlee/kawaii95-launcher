@@ -398,7 +398,8 @@ Settings › Permissions lists **Lock screen** (draw over other apps) and **Lock
 ## Settings
 
 ### Start menu (`✿ Start`)
-1 Settings… · 2 Theme: *name* (quick switch) · 3 Credits · 4 Home app…
+1 Settings… · 2 Theme: *name* (quick switch) · 3 Credits · 4 Home app… · 5 ⬆ Update *x.y.z*
+(only while a newer release is known; opens the release page in the browser)
 
 **Credits** (`♥ credits.txt`) lists every asset pack and font with its creator and license terms,
 from `credits/Credits.kt`. D-pad scrolls; Back or OK closes.
@@ -425,6 +426,14 @@ SharedPreferences (`k95`; see `settings/Settings.kt`).
 | Key tester | Prints `keyCode` and `scanCode` for every key |
 | Home app… | Set Kawaii 95 as the default Home app |
 | Credits | See above |
+| Updates | On/off, **on by default**. See below |
+
+**Updates.** While on, the launcher asks GitHub for the latest release
+(`api.github.com/repos/leeashlee/kawaii95-launcher/releases/latest`) when it comes to the front, at
+most once a day. Nothing about the phone or the user is sent, and pre-releases are ignored. If the
+release is newer than the installed version, a toast says so once and Start gets a `⬆ Update x.y.z`
+row that opens the release page in the browser. Nothing is downloaded or installed by the launcher.
+Off means no request at all and no row. Code: `update/UpdateChecker.kt`.
 
 **Wallpaper › My picture…** (right after "none") opens the photo picker.
 - The picture is copied to `files/user-art/wall-<id>.png`, center-cropped to the screen's shape

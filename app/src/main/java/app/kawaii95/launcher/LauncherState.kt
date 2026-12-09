@@ -94,7 +94,8 @@ const val TB_BACK = 1
 const val TB_NEXT = 2
 
 /** Start menu rows, top to bottom. */
-enum class StartItem { Settings, Theme, Credits, HomeApp }
+/** Update only appears while a newer release is known (see [LauncherState.startItems]). */
+enum class StartItem { Settings, Theme, Credits, HomeApp, Update }
 
 /**
  * All launcher UI state, plus the keypad handling (see SPEC › Keymap).
@@ -113,6 +114,10 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     val notes by notesLazy
     val controls by controlsLazy
     val photos by lazy { PhotoStore(context, settings) }
+    val updates = app.kawaii95.launcher.update.UpdateChecker(context, settings)
+
+    /** The Start menu rows now: Update is only there while a newer release is out. */
+    val startItems: List<StartItem> get() = StartItem.entries.filter { it != StartItem.Update || updates.available != null }
 
     /** Android's photo picker for favourites, and the folder picker for photos (set by MainActivity). */
     var pickFavourites: () -> Unit = {}
@@ -319,6 +324,17 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         if (controlsLazy.isInitialized()) controls.refresh()
         settingsPanel?.refresh()
         refreshDialNames()
+        checkForUpdate()
+    }
+
+    /** Looks for a newer release (at most once a day, only while Settings › Updates is on). */
+    fun checkForUpdate(force: Boolean = false) {
+        scope.launch {
+            if (updates.check(force)) {
+                toast("Kawaii 95 ${updates.available?.version} is out: Start › Update")
+                updates.markNotified()
+            }
+        }
     }
 
     /** After the location permission dialog: fetch the weather for here right away. */
@@ -760,6 +776,10 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 startOpen = false
                 openHomeSettings(context)
             }
+            StartItem.Update -> {
+                startOpen = false
+                updates.open()
+            }
         }
     }
 
@@ -1115,15 +1135,16 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     }
 
     private fun onStartKey(e: KeyEvent, down: Boolean, up: Boolean): Boolean {
-        val n = StartItem.entries.size
+        val items = startItems
+        val n = items.size
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (down) startFocus = (startFocus - 1 + n) % n
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) startFocus = (startFocus + 1) % n
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
-                if (up && !e.isCanceled) activateStart(StartItem.entries[startFocus])
+                if (up && !e.isCanceled) activateStart(items[startFocus])
             in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
                 val i = e.keyCode - KeyEvent.KEYCODE_1
-                if (up && i < n) activateStart(StartItem.entries[i])
+                if (up && i < n) activateStart(items[i])
             }
             KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> return false
         }

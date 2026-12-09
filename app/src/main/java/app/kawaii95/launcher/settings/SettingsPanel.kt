@@ -59,7 +59,7 @@ class SettingsPanel(
 
     enum class Row {
         Theme, Wallpaper, Pages, Stickers, Pet, HomeTiles, LockScreen, WeatherCity, Units, StepGoal,
-        NotesFolder, Photos, Permissions, KeyTester, HomeApp, Credits,
+        NotesFolder, Photos, Permissions, KeyTester, HomeApp, Credits, Updates,
     }
 
     enum class Perm { Steps, Location, Brightness, Silent, LockScreen, Inbox }
@@ -185,6 +185,7 @@ class SettingsPanel(
         Row.NotesFolder -> s.notesName.ifEmpty { "none" }
         Row.Photos -> "${state.photos.favourites.size}"
         Row.Permissions -> "${Perm.entries.count { granted(it) }} / ${Perm.entries.size}"
+        Row.Updates -> if (s.updateCheck) "on" else "off"
         Row.KeyTester, Row.HomeApp, Row.Credits -> ""
     }
 
@@ -205,6 +206,7 @@ class SettingsPanel(
         Row.KeyTester -> "Key tester"
         Row.HomeApp -> "Home app…"
         Row.Credits -> "Credits"
+        Row.Updates -> "Updates"
     }
 
     /** What a Home slot shows now: the picked app's label, or the default tile's. */
@@ -281,6 +283,10 @@ class SettingsPanel(
             Row.KeyTester -> { onClose(); state.openKeyTester() }
             Row.HomeApp -> { onClose(); app.kawaii95.launcher.home.openHomeSettings(context) }
             Row.Credits -> { onClose(); state.openCredits() }
+            Row.Updates -> {
+                s.updateCheck = !s.updateCheck
+                state.checkForUpdate(force = s.updateCheck)
+            }
         }
     }
 
