@@ -28,6 +28,7 @@ import app.kawaii95.launcher.home.DefaultHomeTiles
 import app.kawaii95.launcher.lock.LockInbox
 import app.kawaii95.launcher.photos.PHOTO_COLUMNS
 import app.kawaii95.launcher.programs.AppEntry
+import app.kawaii95.launcher.art.UserArt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import android.provider.Settings as SystemSettings
@@ -69,7 +70,7 @@ class SettingsPanel(
         private set
     var petFocus by mutableIntStateOf(0)
         private set
-    /** Wallpaper picker: 0 = none (dotted paper), then [walls]. */
+    /** Wallpaper picker: 0 = none (dotted paper), 1 = My picture…, then [walls] (i - 2). */
     var wallFocus by mutableIntStateOf(0)
         private set
     /** The current theme's wallpapers: its default first, then the rest of the pack. */
@@ -222,7 +223,11 @@ class SettingsPanel(
                 val pack = runCatching { context.assets.list(t.wallpaperDir)?.toList() }.getOrNull().orEmpty()
                     .filter { it.endsWith(".jpg") || it.endsWith(".png") }.sorted().map { "${t.wallpaperDir}/$it" }
                 walls = listOf(t.wallpaper) + pack
-                wallFocus = if (!s.wallpaper) 0 else walls.indexOf(state.wallpaperPath) + 1
+                wallFocus = when {
+                    !s.wallpaper -> 0
+                    UserArt.isUser(state.wallpaperPath) -> MY_WALL
+                    else -> walls.indexOf(state.wallpaperPath).let { if (it < 0) 0 else it + 2 }
+                }
                 mode = Mode.Walls
             }
             Row.Stickers -> s.decorations = !s.decorations
@@ -265,21 +270,30 @@ class SettingsPanel(
         }
     }
 
-    /** "default", or the file name without its extension. */
-    fun wallName(path: String) =
-        if (path == state.theme.wallpaper) "default" else path.substringAfterLast('/').substringBeforeLast('.')
+    /** "default", "my picture", or the file name without its extension. */
+    fun wallName(path: String) = when {
+        path == state.theme.wallpaper -> "default"
+        UserArt.isUser(path) -> "my picture"
+        else -> path.substringAfterLast('/').substringBeforeLast('.')
+    }
+
+    /** The current theme's own picture, if it has one (shown on the "My picture…" tile). */
+    val myWall: String? get() = state.settings.wallpaperOf(state.theme).takeIf { UserArt.isUser(it) }
 
     /** Small picture for the picker: the pack's thumbnail, else the image itself. */
     fun wallThumb(path: String): String {
+        if (UserArt.isUser(path)) return path
         val dir = path.substringBeforeLast('/')
         val thumb = "$dir/thumb/${path.substringAfterLast('/')}"
         val has = runCatching { context.assets.list("$dir/thumb")?.contains(path.substringAfterLast('/')) }.getOrNull() == true
         return if (has) thumb else path
     }
 
-    /** [i] 0 = no wallpaper, else walls[i - 1]. */
+    /** [i] 0 = no wallpaper, 1 = My picture… (the photo picker), else walls[i - 2]. */
     fun pickWall(i: Int) {
-        state.setWallpaper(if (i == 0) null else walls.getOrNull(i - 1))
+        wallFocus = i
+        if (i == MY_WALL) state.pickWallpaper()
+        else state.setWallpaper(if (i == 0) null else walls.getOrNull(i - 2) ?: return)
         mode = Mode.Menu
     }
 
@@ -450,7 +464,7 @@ class SettingsPanel(
                 }
             }
             Mode.Walls -> {
-                val n = walls.size + 1
+                val n = walls.size + 2
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (down && wallFocus > 0) wallFocus--
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (down && wallFocus < n - 1) wallFocus++
@@ -533,5 +547,7 @@ class SettingsPanel(
 
     companion object {
         const val APP_JUMP = 8
+        /** Wallpaper grid: the "My picture…" tile, right after "none". */
+        const val MY_WALL = 1
     }
 }

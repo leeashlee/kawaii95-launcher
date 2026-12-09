@@ -3,6 +3,7 @@ package app.kawaii95.launcher.components
 import android.content.Context
 import android.util.Base64
 import app.kawaii95.launcher.BuildConfig
+import app.kawaii95.launcher.art.UserArt
 import java.io.ByteArrayInputStream
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -15,6 +16,7 @@ import javax.crypto.spec.SecretKeySpec
  * icon set, whose license allows it inside the finished app but not as a loose icon library): the
  * build turns `name.png` into `name.png.k95` (12-byte IV + AES-GCM), see app/build.gradle.kts.
  * Callers keep using the plain `name.png` path; this decrypts in memory when needed.
+ * Paths starting with `file:` are the user's own pictures, read from private storage (see UserArt).
  */
 object ArtAssets {
     private const val SUFFIX = ".k95"
@@ -22,7 +24,10 @@ object ArtAssets {
         BuildConfig.ART_KEY.takeIf { it.isNotEmpty() }?.let { SecretKeySpec(Base64.decode(it, Base64.DEFAULT), "AES") }
     }
 
-    fun open(context: Context, path: String): InputStream = try {
+    fun open(context: Context, path: String): InputStream = if (UserArt.isUser(path)) {
+        // The user's own picture, copied into private storage (see UserArt).
+        UserArt.file(context, path)?.inputStream() ?: throw FileNotFoundException(path)
+    } else try {
         context.assets.open(path)
     } catch (e: FileNotFoundException) {
         val k = key ?: throw e

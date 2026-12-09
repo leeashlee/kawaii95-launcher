@@ -184,6 +184,15 @@ Built from the Quick Dial starter's logic (store, caller, picker, hold timing), 
   from `assets/icons/<theme>-all`; if the other theme's pack has the same file name, that theme
   follows along), 3 Reset to default. Back steps out. Saved in SharedPreferences
   (`k95_app_overrides`, keyed by activity).
+  - **"+ My picture…"**, the first tile of the icon grid, opens Android's photo picker (the same
+    one Photos uses; no permission). The picture is copied into private storage
+    (`files/user-art/icon-<id>.png`, so it never depends on a URI that can expire): EXIF rotation
+    applied, centre-cropped to a square, and shrunk with nearest-neighbour only when its short
+    side is over 144 px. Small pixel art is kept at its own size and drawn without smoothing, so
+    it stays crisp. It becomes the icon in **both** themes; the tile shows it once set.
+    The override stores it as `file:user-art/<name>.png` (`art/UserArt.kt`); `ArtAssets.open`
+    reads that prefix from private storage, so every image composable takes it like an asset.
+    Reset to default (or picking another picture) deletes the file. Works in the public build.
 - Stickers like Home's, with their own set per theme (Camp: stars folder on the title bar, duck on
   the right edge, plant on the taskbar; Girly: strawberry folder, cloud, butterfly folder). They follow
   the decorations on/off setting and slide with the page.
@@ -233,7 +242,13 @@ Start menu: **1 Settings…, 2 Theme: <name>** (quick switch), **3 Credits, 4 Ho
 row's number) changes it or opens its pane, Back steps out. Everything applies at once and is saved
 in SharedPreferences (`k95`, see `settings/Settings.kt`).
 Theme, Wallpaper… (thumbnails of the current theme's wallpapers, or "none" for dotted paper;
-each theme remembers its own pick), Stickers (decorations), Pet… (grid of the pets, only the focused one moves),
+each theme remembers its own pick; **"My picture…"**, right after "none", opens the photo picker:
+the picture is copied to `files/user-art/wall-<id>.png`, centre-cropped to the screen's shape
+(480×800 on the AT-M140, scaled by `ScreenScale` elsewhere) with no stretching and shrunk to the
+screen if bigger; smaller pixel art is kept and scaled up without smoothing. Saved as
+`file:user-art/<name>.png` in `wallpaper_camp`/`wallpaper_girly`, used by Home and the lock screen.
+Picking a theme wallpaper, another picture or "none" deletes the old file; after "none" that
+theme falls back to its default wallpaper), Stickers (decorations), Pet… (grid of the pets, only the focused one moves),
 Home tiles… (pick a slot, then an app from the Programs list, or "default tile"), Weather… (off,
 a typed city, or my location), Units (°C/°F), Step goal (3000–15000; ◀ ▶ or OK), Notes folder…, Permissions…
 (step counter, brightness, silent mode: shows each one's state, OK opens the system page),

@@ -335,7 +335,12 @@ object PhotoBitmaps {
  * Android 5–8 (no ImageDecoder): decode with BitmapFactory, sampled down by powers of two, then
  * turned upright from EXIF and scaled to exactly [size] of the upright picture (null = keep size).
  */
-internal fun decodeLegacy(open: () -> java.io.InputStream, size: (w: Int, h: Int) -> Pair<Int, Int>?): Bitmap? {
+/** [filter] = false scales with nearest-neighbour (user icons: pixel art stays crisp). */
+internal fun decodeLegacy(
+    open: () -> java.io.InputStream,
+    size: (w: Int, h: Int) -> Pair<Int, Int>?,
+    filter: Boolean = true,
+): Bitmap? {
     val rotation = runCatching {
         open().use { androidx.exifinterface.media.ExifInterface(it).rotationDegrees }
     }.getOrDefault(0)
@@ -357,7 +362,7 @@ internal fun decodeLegacy(open: () -> java.io.InputStream, size: (w: Int, h: Int
         bmp = turned
     }
     if (target != null && (bmp.width != target.first || bmp.height != target.second)) {
-        val scaled = Bitmap.createScaledBitmap(bmp, target.first, target.second, true)
+        val scaled = Bitmap.createScaledBitmap(bmp, target.first, target.second, filter)
         if (scaled !== bmp) bmp.recycle()
         bmp = scaled
     }

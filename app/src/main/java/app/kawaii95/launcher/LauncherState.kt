@@ -9,6 +9,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.view.KeyEvent
 import android.widget.Toast
+import android.net.Uri
+import app.kawaii95.launcher.art.UserArt
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -114,6 +116,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     /** Android's photo picker for favourites, and the folder picker for photos (set by MainActivity). */
     var pickFavourites: () -> Unit = {}
     var pickPhotoFolder: () -> Unit = {}
+    /** One picture from the photo picker, for your own icon or wallpaper (set by MainActivity). */
+    var pickImage: (onPicked: (Uri) -> Unit) -> Unit = {}
 
     /** Opens the system folder picker for notes.exe (set by MainActivity). */
     var pickNotesFolder: () -> Unit = {}
@@ -196,10 +200,27 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     val wallpaperPath: String
         get() = settings.wallpaperOf(theme)
 
+    /**
+     * Sets the current theme's wallpaper; null = none. Replacing your own picture (with another one,
+     * a theme wallpaper or none) deletes its file; with none, that theme goes back to its default.
+     */
     fun setWallpaper(path: String?) {
-        if (path == null) { settings.wallpaper = false; return }
-        settings.wallpaper = true
-        if (theme == K95Themes.Girly) settings.wallpaperGirly = path else settings.wallpaperCamp = path
+        val girly = theme == K95Themes.Girly
+        val old = if (girly) settings.wallpaperGirly else settings.wallpaperCamp
+        val next = path ?: old.takeUnless { UserArt.isUser(it) }.orEmpty()
+        settings.wallpaper = path != null
+        if (girly) settings.wallpaperGirly = next else settings.wallpaperCamp = next
+        val otherUses = (if (girly) settings.wallpaperCamp else settings.wallpaperGirly) == old
+        if (old != next && !otherUses) UserArt.delete(context, old)
+    }
+
+    /** Settings › Wallpaper › My picture…: the photo picker, then the picture becomes the wallpaper. */
+    fun pickWallpaper() = pickImage { uri ->
+        scope.launch {
+            val path = UserArt.importWallpaper(context, uri)
+            if (path == null) Toast.makeText(context, "Can't read that picture", Toast.LENGTH_SHORT).show()
+            else setWallpaper(path)
+        }
     }
     val decorationsOn get() = settings.decorations
     val pet get() = settings.pet
@@ -300,7 +321,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         appFocus = slot
         pressed = -1
         startOpen = false
-        editor = AppEditor(app, context, catalog, theme = { theme }, onClose = { editor = null })
+        editor = AppEditor(app, context, catalog, theme = { theme }, onClose = { editor = null }, pickImage = pickImage, scope = scope)
     }
 
     /**
