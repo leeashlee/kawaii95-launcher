@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import app.kawaii95.launcher.components.BevelButton
 import app.kawaii95.launcher.components.CoverAssetImage
@@ -170,7 +171,7 @@ private fun ColumnScope.WallsPane(panel: SettingsPanel) {
         horizontalArrangement = Arrangement.spacedBy(8.px),
         verticalArrangement = Arrangement.spacedBy(8.px),
     ) {
-        items(panel.walls.size + 1) { i ->
+        items(panel.walls.size + 2) { i ->
             val focused = i == panel.wallFocus
             Box(
                 Modifier
@@ -182,16 +183,24 @@ private fun ColumnScope.WallsPane(panel: SettingsPanel) {
                     .clickable { panel.pickWall(i) },
                 contentAlignment = Alignment.Center,
             ) {
-                if (i == 0) {
-                    BasicText("none", style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink))
-                } else {
-                    val path = panel.walls[i - 1]
-                    CoverAssetImage(panel.wallThumb(path), Modifier.fillMaxSize())
+                val mine = panel.myWall
+                when {
+                    i == 0 -> BasicText("none", style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink))
+                    i == SettingsPanel.MY_WALL && mine != null -> CoverAssetImage(mine, Modifier.fillMaxSize())
+                    i == SettingsPanel.MY_WALL -> BasicText(
+                        "+ My\npicture",
+                        style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink).copy(textAlign = TextAlign.Center),
+                    )
+                    else -> CoverAssetImage(panel.wallThumb(panel.walls[i - 2]), Modifier.fillMaxSize())
                 }
             }
         }
     }
-    val name = if (panel.wallFocus == 0) "none" else panel.wallName(panel.walls[panel.wallFocus - 1])
+    val name = when (panel.wallFocus) {
+        0 -> "none"
+        SettingsPanel.MY_WALL -> "My picture…"
+        else -> panel.wallName(panel.walls[panel.wallFocus - 2])
+    }
     Hint("${t.name}: $name · OK picks · Back")
 }
 

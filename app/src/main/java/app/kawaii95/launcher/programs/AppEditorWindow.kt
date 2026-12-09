@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import app.kawaii95.launcher.art.UserArt
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -179,7 +180,25 @@ private fun IconPane(editor: AppEditor) {
             horizontalArrangement = Arrangement.spacedBy(8.px),
             verticalArrangement = Arrangement.spacedBy(8.px),
         ) {
-            itemsIndexed(editor.icons, key = { _, p -> p }) { i, path ->
+            item(key = "mine") {
+                // "+ My picture…": shows your current picture when this app has one.
+                val focused = editor.iconFocus == 0
+                val now = if (t.id == "girly") editor.app.iconGirly else editor.app.iconCamp
+                Box(
+                    Modifier
+                        .aspectRatio(1f)
+                        .padding(3.px)
+                        .dottedRing(focused, t.ring)
+                        .win95Box(if (focused) t.selected else t.paper, t.ink, t.bevel, raised = !focused)
+                        .clickable { editor.pickMine() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (UserArt.isUser(now)) PixelAssetImage(now!!, K95Size.TILE_ICON, K95Size.TILE_ICON, Modifier.fillMaxSize())
+                    else BasicText("+", style = k95Text(K95Fonts.title, 40, t.ink))
+                }
+            }
+            itemsIndexed(editor.icons, key = { _, p -> p }) { idx, path ->
+                val i = idx + 1
                 val focused = i == editor.iconFocus
                 Box(
                     Modifier
@@ -194,11 +213,12 @@ private fun IconPane(editor: AppEditor) {
                 }
             }
         }
-        val name = editor.icons.getOrNull(editor.iconFocus)?.substringAfterLast('/')?.removeSuffix(".png").orEmpty()
+        val name = if (editor.iconFocus == 0) "+ My picture…"
+        else editor.icons.getOrNull(editor.iconFocus - 1)?.substringAfterLast('/')?.removeSuffix(".png").orEmpty()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             BasicText(name, style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink), maxLines = 1, modifier = Modifier.weight(1f))
             BasicText(
-                "${editor.iconFocus + 1} / ${editor.icons.size}",
+                "${editor.iconFocus + 1} / ${editor.icons.size + 1}",
                 style = k95Text(K95Fonts.numbers, 26, t.ink),
             )
         }

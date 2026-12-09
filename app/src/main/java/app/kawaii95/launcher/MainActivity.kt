@@ -66,6 +66,13 @@ class MainActivity : ComponentActivity() {
         val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
             lifecycleScope.launch { state.photos.addFavourites(uris) }
         }
+        // Your own icon or wallpaper: one picture from the same photo picker, handed to whoever asked.
+        var onImage: ((android.net.Uri) -> Unit)? = null
+        val pickOne = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            val cb = onImage
+            onImage = null
+            if (uri != null) cb?.invoke(uri)
+        }
         val pickPhotoFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null) state.photos.setFolder(uri)
         }
@@ -73,6 +80,15 @@ class MainActivity : ComponentActivity() {
             try {
                 pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "No photo picker on this phone", Toast.LENGTH_SHORT).show()
+            }
+        }
+        state.pickImage = { cb ->
+            try {
+                onImage = cb
+                pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } catch (_: ActivityNotFoundException) {
+                onImage = null
                 Toast.makeText(this, "No photo picker on this phone", Toast.LENGTH_SHORT).show()
             }
         }

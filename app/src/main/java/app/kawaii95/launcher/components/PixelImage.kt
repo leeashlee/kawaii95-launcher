@@ -58,6 +58,11 @@ object AssetBitmaps {
         }.getOrNull() ?: return null
         return bmp.asImageBitmap().also { cache.put(key, it) }
     }
+
+    /** Drops [path] (at every size) from the cache, e.g. after a user picture is deleted. */
+    fun forget(path: String) {
+        for (k in cache.snapshot().keys) if (k == path || k.startsWith("$path@")) cache.remove(k)
+    }
 }
 
 /**

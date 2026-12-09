@@ -1,7 +1,12 @@
 package app.kawaii95.launcher.programs
 
 import app.kawaii95.launcher.components.ArtAssets
+import app.kawaii95.launcher.art.UserArt
 import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,6 +29,9 @@ class AppEditor(
     private val catalog: AppCatalog,
     private val theme: () -> K95Colors,
     private val onClose: () -> Unit,
+    /** The photo picker for "+ My picture…" (see LauncherState.pickImage). */
+    private val pickImage: (onPicked: (Uri) -> Unit) -> Unit = {},
+    private val scope: CoroutineScope? = null,
 ) {
     enum class Mode { Menu, Rename, Icons }
     enum class Row { Rename, Icon, Reset }
@@ -38,6 +46,7 @@ class AppEditor(
     /** Icons offered in the picker (asset paths), for the current theme. */
     var icons by mutableStateOf(emptyList<String>())
         private set
+    /** Icon grid focus: 0 = "+ My picture…", then [icons] (i - 1). */
     var iconFocus by mutableIntStateOf(0)
         private set
 
@@ -53,11 +62,15 @@ class AppEditor(
             Row.Icon -> {
                 icons = iconsFor(theme())
                 val now = if (theme().id == "girly") app.iconGirly else app.iconCamp
-                iconFocus = icons.indexOf(now).coerceAtLeast(0)
+                // Your own picture (or nothing found) focuses "+ My picture…".
+                iconFocus = icons.indexOf(now) + 1
                 mode = Mode.Icons
             }
             Row.Reset -> {
+                val o = current
                 catalog.overrides.set(app.component, null)
+                UserArt.delete(context, o.camp)
+                UserArt.delete(context, o.girly)
                 catalog.refresh()
             }
         }
@@ -81,9 +94,38 @@ class AppEditor(
         val twin = listOf("${other.iconDir}/$file", "${other.iconDir}-all/$file").firstOrNull { exists(it) }
         val o = current
         val next = if (girlyNow) o.copy(girly = path, camp = twin ?: o.camp) else o.copy(camp = path, girly = twin ?: o.girly)
-        catalog.overrides.set(app.component, next)
-        catalog.refresh()
+        setIcons(o, next)
         mode = Mode.Menu
+    }
+
+    /** [i] 0 = "+ My picture…", else icons[i - 1]. */
+    fun pickAt(i: Int) {
+        if (i == 0) pickMine() else icons.getOrNull(i - 1)?.let(::pickIcon)
+    }
+
+    /** "+ My picture…": the photo picker; the picture becomes this app's icon in both themes. */
+    fun pickMine() {
+        val component = app.component
+        pickImage { uri ->
+            val s = scope ?: return@pickImage
+            s.launch {
+                val path = UserArt.importIcon(context, uri)
+                if (path == null) {
+                    Toast.makeText(context, "Can't read that picture", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                val o = catalog.overrides.get(component) ?: AppOverride()
+                setIcons(o, o.copy(camp = path, girly = path), component)
+                if (app.component == component && mode == Mode.Icons) mode = Mode.Menu
+            }
+        }
+    }
+
+    /** Saves [next] and deletes your own pictures that [old] used and [next] no longer does. */
+    private fun setIcons(old: AppOverride, next: AppOverride, component: android.content.ComponentName = app.component) {
+        catalog.overrides.set(component, next)
+        catalog.refresh()
+        for (p in setOf(old.camp, old.girly)) if (p != next.camp && p != next.girly) UserArt.delete(context, p)
     }
 
     fun cancel() {
@@ -102,14 +144,14 @@ class AppEditor(
                 return false
             }
             Mode.Icons -> {
-                val n = icons.size
+                val n = icons.size + 1
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (down && iconFocus > 0) iconFocus--
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (down && iconFocus < n - 1) iconFocus++
                     KeyEvent.KEYCODE_DPAD_UP -> if (down) iconFocus = (iconFocus - PICKER_COLUMNS).coerceAtLeast(0)
                     KeyEvent.KEYCODE_DPAD_DOWN -> if (down) iconFocus = (iconFocus + PICKER_COLUMNS).coerceAtMost(n - 1)
                     KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DEL -> if (up && !e.isCanceled) cancel()
-                    else -> if (ok && up && !e.isCanceled) icons.getOrNull(iconFocus)?.let(::pickIcon)
+                    else -> if (ok && up && !e.isCanceled) pickAt(iconFocus)
                 }
                 return true
             }
