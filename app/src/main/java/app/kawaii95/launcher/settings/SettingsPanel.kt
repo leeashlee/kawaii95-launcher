@@ -49,7 +49,7 @@ class SettingsPanel(
     private val scope: CoroutineScope,
     private val onClose: () -> Unit,
 ) {
-    enum class Mode { Menu, Walls, Pets, Tiles, TileApps, Weather, City, Photos, RemoveFav, Permissions, Pages }
+    enum class Mode { Menu, Walls, Pets, Tiles, TileApps, RadioApps, Weather, City, Photos, RemoveFav, Permissions, Pages }
 
     /** Photos pane rows. */
     enum class PhotoRow { Add, Folder, Theme, Remove, Unhide }
@@ -59,7 +59,7 @@ class SettingsPanel(
 
     enum class Row {
         Theme, Wallpaper, Pages, Stickers, Pet, HomeTiles, LockScreen, WeatherCity, Units, StepGoal,
-        NotesFolder, Photos, Permissions, KeyTester, HomeApp, Credits, Updates,
+        NotesFolder, Photos, RadioApp, Permissions, KeyTester, HomeApp, Credits, Updates,
     }
 
     enum class Perm { Steps, Location, Brightness, Silent, LockScreen, Inbox }
@@ -184,6 +184,7 @@ class SettingsPanel(
         Row.StepGoal -> "${s.stepGoal}"
         Row.NotesFolder -> s.notesName.ifEmpty { "none" }
         Row.Photos -> "${state.photos.favourites.size}"
+        Row.RadioApp -> state.radioEntry()?.label ?: "not set"
         Row.Permissions -> "${Perm.entries.count { granted(it) }} / ${Perm.entries.size}"
         Row.Updates -> if (s.updateCheck) "on" else "off"
         Row.KeyTester, Row.HomeApp, Row.Credits -> ""
@@ -202,6 +203,7 @@ class SettingsPanel(
         Row.StepGoal -> "Step goal"
         Row.NotesFolder -> "Notes folder…"
         Row.Photos -> "Photos…"
+        Row.RadioApp -> "Radio app…"
         Row.Permissions -> "Permissions…"
         Row.KeyTester -> "Key tester"
         Row.HomeApp -> "Home app…"
@@ -279,6 +281,7 @@ class SettingsPanel(
             Row.StepGoal -> stepGoal(+1)
             Row.NotesFolder -> state.pickNotesFolder()
             Row.Photos -> { photoRow = 0; mode = Mode.Photos }
+            Row.RadioApp -> openRadio()
             Row.Permissions -> { permFocus = 0; mode = Mode.Permissions }
             Row.KeyTester -> { onClose(); state.openKeyTester() }
             Row.HomeApp -> { onClose(); app.kawaii95.launcher.home.openHomeSettings(context) }
@@ -345,6 +348,20 @@ class SettingsPanel(
     fun pickTileApp(i: Int) {
         s.setTileApp(tileSlot, if (i == 0) null else apps.getOrNull(i - 1)?.component)
         leaveTileApps()
+    }
+
+    /** Opens the app list for the radio widget. [direct] = from the widget, so Back closes the window. */
+    fun openRadio(direct: Boolean = false) {
+        directTile = direct
+        val now = state.radioEntry()
+        appFocus = if (now == null) 0 else apps.indexOfFirst { it.component == now.component }.let { if (it < 0) 0 else it + 1 }
+        mode = Mode.RadioApps
+    }
+
+    /** [i] 0 = back to the default, else apps[i - 1]. */
+    fun pickRadioApp(i: Int) {
+        s.radioApp = if (i == 0) "" else apps.getOrNull(i - 1)?.component?.packageName ?: return
+        if (directTile) onClose() else { mode = Mode.Menu; row = Row.RadioApp.ordinal }
     }
 
     private fun leaveTileApps() {
@@ -456,6 +473,7 @@ class SettingsPanel(
         when (mode) {
             Mode.Menu -> onClose()
             Mode.TileApps -> leaveTileApps()
+            Mode.RadioApps -> if (directTile) onClose() else { mode = Mode.Menu; row = Row.RadioApp.ordinal }
             Mode.City -> mode = Mode.Weather
             Mode.Tiles -> { mode = Mode.Menu; row = Row.HomeTiles.ordinal }
             Mode.RemoveFav -> mode = Mode.Photos
@@ -519,7 +537,7 @@ class SettingsPanel(
                 in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> if (release) openTile(code - KeyEvent.KEYCODE_1)
                 else -> if (ok && release) openTile(tileSlot)
             }
-            Mode.TileApps -> {
+            Mode.TileApps, Mode.RadioApps -> {
                 val n = apps.size + 1
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_UP -> if (down) appFocus = (appFocus - 1 + n) % n
@@ -527,7 +545,7 @@ class SettingsPanel(
                     // Left/right jump a screenful.
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (down) appFocus = (appFocus - APP_JUMP).coerceAtLeast(0)
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) appFocus = (appFocus + APP_JUMP).coerceAtMost(n - 1)
-                    else -> if (ok && release) pickTileApp(appFocus)
+                    else -> if (ok && release) { if (mode == Mode.RadioApps) pickRadioApp(appFocus) else pickTileApp(appFocus) }
                 }
             }
             Mode.Weather -> {

@@ -235,6 +235,7 @@ private fun ProgressBar(fraction: Float) {
 @Composable
 private fun RadioWindow(state: LauncherState, focused: Boolean, compact: Boolean, modifier: Modifier) {
     val t = LocalK95.current
+    val radio = state.radioEntry()
     WidgetWindow("♪ radio.exe", t.selected, focused, { state.activateWidget(W_RADIO) }, modifier) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 14.px, vertical = 10.px),
@@ -242,13 +243,17 @@ private fun RadioWindow(state: LauncherState, focused: Boolean, compact: Boolean
             verticalArrangement = Arrangement.spacedBy(10.px, Alignment.CenterVertically),
         ) {
             ThemeIcon("radio.png", if (compact) 48 else 96)
-            BasicText("FM radio", style = k95Text(K95Fonts.title, 28, t.ink))
+            BasicText(
+                if (radio == null) "pick a radio app" else radio.label,
+                style = k95Text(K95Fonts.title, if (radio == null) 22 else 28, t.ink).copy(textAlign = TextAlign.Center),
+                maxLines = 2,
+            )
             Box(
                 Modifier
                     .win95Box(if (focused) t.startHover else t.startFill, t.ink, t.startShade, bevel = 2)
                     .padding(horizontal = 16.px, vertical = 8.px),
             ) {
-                BasicText("▶ listen", style = k95Text(K95Fonts.title, 26, t.ink))
+                BasicText(if (radio == null) "▶ choose app" else "▶ listen", style = k95Text(K95Fonts.title, 26, t.ink))
             }
         }
     }

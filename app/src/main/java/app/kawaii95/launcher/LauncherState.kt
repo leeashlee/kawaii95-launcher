@@ -67,7 +67,7 @@ enum class Page(val label: String, val showTime: Boolean) {
 const val APPS_PER_PAGE = 9
 const val REQ_STEPS = 95
 const val REQ_LOCATION = 96
-private const val RADIO_PACKAGE = "com.hnlens.fmradio"
+private const val RADIO_DEFAULT = "com.hnlens.fmradio"
 private const val CREDITS_STEP = 90f
 
 /** Widgets page focus stops: weather on top, steps and radio below it. */
@@ -251,8 +251,21 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         pressed = -1
     }
 
+    /** The app the radio widget opens: the picked one, else the old default; null if not installed. */
+    fun radioEntry(): AppEntry? {
+        val pkg = settings.radioApp.ifEmpty { RADIO_DEFAULT }
+        return apps.firstOrNull { it.component.packageName == pkg }
+    }
+
     fun updateApps(list: List<AppEntry>) {
         apps = list
+        // First run: preselect an FM radio app if one is installed (once; never overrides a choice).
+        if (list.isNotEmpty() && !settings.radioDetected) {
+            settings.radioDetected = true
+            if (settings.radioApp.isEmpty()) {
+                app.kawaii95.launcher.widgets.detectRadioApp(list)?.let { settings.radioApp = it.component.packageName }
+            }
+        }
         app.kawaii95.launcher.lock.AppListCache.apps = list
         // After a rename the list re-sorts: keep focus on the app being edited.
         editor?.let { ed ->
@@ -316,6 +329,13 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         pressed = -1
         startOpen = false
         settingsPanel = newPanel().also { it.openTile(slot, direct = true) }
+    }
+
+    /** Radio widget with no radio app: pick one right away. */
+    fun openRadioPicker() {
+        startOpen = false
+        pressed = -1
+        settingsPanel = newPanel().also { it.openRadio(direct = true) }
     }
 
     /** After returning from the system settings: permission rows and widgets re-read their state. */
@@ -705,7 +725,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 }
                 else -> toast("${steps.steps ?: 0} steps today")
             }
-            W_RADIO -> openPackage(RADIO_PACKAGE, "No FM radio app")
+            W_RADIO -> radioEntry()?.let { catalog.launch(it) } ?: openRadioPicker()
             W_PHOTO -> activateFrame(Slot.WidgetsSpot)
         }
     }

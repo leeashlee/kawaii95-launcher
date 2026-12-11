@@ -194,8 +194,11 @@ Today's step count with a progress bar toward a goal (a setting). The pet walks 
 - The sensor counts since boot, so the launcher stores a baseline at midnight and after reboots.
 
 #### `♪ radio.exe`
-Launches the phone's FM Radio app. Find its package with
-`pm list packages | grep -i -E "fm|radio"`.
+Launches the app chosen in Settings › Radio app… (saved as `radio_app`). On first run the launcher
+preselects an installed FM radio app (known packages such as `com.android.fmradio`,
+`com.mediatek.fmradio`, then anything with "fm" or "radio" in its name), once, and never overrides a
+choice. With nothing set it falls back to `com.hnlens.fmradio` if installed; otherwise the widget
+reads "pick a radio app" and OK opens the picker.
 
 Planned: prev/play/next buttons through a media session (needs notification-listener access).
 
@@ -422,6 +425,7 @@ SharedPreferences (`k95`; see `settings/Settings.kt`).
 | Units | °C / °F |
 | Step goal | 3000–15000; ◀ ▶ or OK |
 | Notes folder… | The folder the notes widget reads |
+| Radio app… | The app the radio widget opens |
 | Permissions… | Step counter, brightness, silent mode, lock screen, lock inbox: shows each one's state; OK opens the system page |
 | Key tester | Prints `keyCode` and `scanCode` for every key |
 | Home app… | Set Kawaii 95 as the default Home app |

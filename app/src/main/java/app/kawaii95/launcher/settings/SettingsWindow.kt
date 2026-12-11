@@ -69,6 +69,7 @@ fun BoxScope.SettingsWindow(panel: SettingsPanel) {
         SettingsPanel.Mode.Pets -> "♥ pick a pet"
         SettingsPanel.Mode.Tiles -> "✿ home tiles"
         SettingsPanel.Mode.TileApps -> "✿ tile ${panel.tileSlot + 1}: pick an app"
+        SettingsPanel.Mode.RadioApps -> "♪ radio app: pick an app"
         SettingsPanel.Mode.Weather -> "☁ weather"
         SettingsPanel.Mode.City -> "☁ weather city"
         SettingsPanel.Mode.Photos -> "✿ photos"
@@ -95,6 +96,7 @@ fun BoxScope.SettingsWindow(panel: SettingsPanel) {
                 SettingsPanel.Mode.Pets -> PetsPane(panel)
                 SettingsPanel.Mode.Tiles -> TilesPane(panel)
                 SettingsPanel.Mode.TileApps -> TileAppsPane(panel)
+                SettingsPanel.Mode.RadioApps -> TileAppsPane(panel, radio = true)
                 SettingsPanel.Mode.Weather -> WeatherPane(panel)
                 SettingsPanel.Mode.City -> CityPane(panel)
                 SettingsPanel.Mode.Photos -> PhotosPane(panel)
@@ -249,16 +251,17 @@ private fun ColumnScope.TilesPane(panel: SettingsPanel) {
 }
 
 @Composable
-private fun ColumnScope.TileAppsPane(panel: SettingsPanel) {
+private fun ColumnScope.TileAppsPane(panel: SettingsPanel, radio: Boolean = false) {
+    val pick: (Int) -> Unit = if (radio) panel::pickRadioApp else panel::pickTileApp
     val t = LocalK95.current
     val list = rememberLazyListState()
     FollowFocus(list, panel.appFocus)
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
         item {
-            MenuRow("↺  default tile", focused = panel.appFocus == 0, onClick = { panel.pickTileApp(0) })
+            MenuRow(if (radio) "↺  default" else "↺  default tile", focused = panel.appFocus == 0, onClick = { pick(0) })
         }
         itemsIndexed(panel.apps, key = { _, a -> a.component.flattenToString() }) { i, app ->
-            MenuRow("", focused = panel.appFocus == i + 1, onClick = { panel.pickTileApp(i + 1) }) {
+            MenuRow("", focused = panel.appFocus == i + 1, onClick = { pick(i + 1) }) {
                 Row(
                     Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,

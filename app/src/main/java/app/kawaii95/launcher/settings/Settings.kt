@@ -45,6 +45,10 @@ class Settings(context: Context) {
 
     var stepGoal by int("step_goal", 6000)
 
+    /** Radio widget: the package it opens ("" = the old default). Auto-detected once, see widgets/RadioDetect. */
+    var radioApp by string("radio_app", "")
+    var radioDetected by bool("radio_detected", false)
+
     /** Ask GitHub once a day whether a newer release exists (see update/UpdateChecker). On by default. */
     var updateCheck by bool("update_check", true)
 

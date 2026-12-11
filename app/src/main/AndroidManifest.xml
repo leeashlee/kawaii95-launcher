@@ -58,10 +58,14 @@
         <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA" /></intent>
         <intent><action android:name="android.intent.action.SHOW_ALARMS" /></intent>
         <intent><action android:name="android.settings.SETTINGS" /></intent>
-        <!-- notes.exe opens notes in Obsidian; radio and magnifier are the phone's own apps. -->
+        <!-- notes.exe opens notes in Obsidian; radio (Settings › Radio app… can pick any app) and magnifier are the phone's own apps. -->
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="obsidian" /></intent>
         <package android:name="md.obsidian" />
         <package android:name="com.hnlens.fmradio" />
+        <package android:name="com.android.fmradio" />
+        <package android:name="com.mediatek.fmradio" />
+        <package android:name="com.caf.fmradio" />
+        <package android:name="com.qualcomm.fmradio" />
         <package android:name="com.hnlens.magnifying" />
     </queries>
 
