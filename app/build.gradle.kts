@@ -33,8 +33,8 @@ android {
         applicationId = "app.kawaii95.launcher"
         minSdk = 21 // Android 5.0: older flip phones and keitai (see README › Other phones)
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.5.1"
+        versionCode = 9
+        versionName = "0.6.0"
     }
 
     // Release key for the public build, read from keystore.properties at the repo root (gitignored,
