@@ -1,0 +1,55 @@
+# Compile check for pushes and pull requests.
+#
+# This does NOT make release APKs. Both builds need the paid art in assets/, which never goes
+# to GitHub (see ASSET-LICENSES.md), so this runs with an empty assets/ folder. The APKs it builds
+# have no art and are thrown away. Releases are still built and signed on your own computer
+# (docs/BUILDING.md).
+#
+# What it catches: code that doesn't compile, and lint errors such as NewApi (a call that would
+# crash on older Android versions; the app supports Android 5.0+).
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # No paid art in CI: an empty assets/ folder stands in for it. art-key.properties is
+      # generated at random by the build, and without keystore.properties it signs with the debug key.
+      - name: Empty art folder
+        run: mkdir -p assets
+
+      - name: Build both flavors
+        run: ./gradlew --no-daemon assembleFullDebug assemblePublicDebug
+
+      - name: Lint (fails on errors, e.g. NewApi)
+        run: ./gradlew --no-daemon lintFullDebug
+
+      - name: Upload lint report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-*.*
+          retention-days: 7

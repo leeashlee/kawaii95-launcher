@@ -61,6 +61,14 @@ Without `keystore.properties`, the public build falls back to the debug key.
 Because the two builds use different keys, the public APK won't install over the full one.
 Uninstall the full build first (this clears the launcher's settings and speed dial).
 
+## GitHub check
+
+`.github/workflows/check.yml` runs on every push to `main` and on every pull request. It builds
+both flavors and runs `lintFullDebug`, which fails on lint errors such as **NewApi**. GitHub never
+gets the art, so the check runs with an empty `assets/` folder and its APKs are thrown away.
+Release APKs are still built and signed on your own computer, as described above. If the check fails, the
+lint report is attached to the run as `lint-report`.
+
 ## Project layout
 
 ```
