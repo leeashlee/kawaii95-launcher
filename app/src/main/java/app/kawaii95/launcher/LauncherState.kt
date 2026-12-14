@@ -341,6 +341,9 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     /** After returning from the system settings: permission rows and widgets re-read their state. */
     fun onResumed() {
         if (stepsLazy.isInitialized()) steps.recheck()
+        // A quick step reading each time home comes back keeps yesterday's last reading fresh,
+        // so the count starts over at midnight (see StepCounter).
+        if (stepsLazy.isInitialized() || StepCounter.inUse(context)) scope.launch { steps.sample() }
         if (controlsLazy.isInitialized()) controls.refresh()
         settingsPanel?.refresh()
         refreshDialNames()
@@ -723,7 +726,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 !steps.permitted -> (context as? Activity)?.let {
                     ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), REQ_STEPS)
                 }
-                else -> toast("${steps.steps ?: 0} steps today")
+                else -> toast("${steps.today()} steps today")
             }
             W_RADIO -> radioEntry()?.let { catalog.launch(it) } ?: openRadioPicker()
             W_PHOTO -> activateFrame(Slot.WidgetsSpot)
