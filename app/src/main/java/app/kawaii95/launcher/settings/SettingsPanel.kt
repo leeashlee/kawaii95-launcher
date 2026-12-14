@@ -30,6 +30,7 @@ import app.kawaii95.launcher.home.DefaultHomeTiles
 import app.kawaii95.launcher.lock.LockInbox
 import app.kawaii95.launcher.photos.PHOTO_COLUMNS
 import app.kawaii95.launcher.programs.AppEntry
+import app.kawaii95.launcher.programs.AppRole
 import app.kawaii95.launcher.art.UserArt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -49,7 +50,7 @@ class SettingsPanel(
     private val scope: CoroutineScope,
     private val onClose: () -> Unit,
 ) {
-    enum class Mode { Menu, Walls, Pets, Tiles, TileApps, RadioApps, Weather, City, Photos, RemoveFav, Permissions, Pages }
+    enum class Mode { Menu, Walls, Pets, Tiles, TileApps, RoleApps, Weather, City, Photos, RemoveFav, Permissions, Pages }
 
     /** Photos pane rows. */
     enum class PhotoRow { Add, Folder, Theme, Remove, Unhide }
@@ -59,7 +60,7 @@ class SettingsPanel(
 
     enum class Row {
         Theme, Wallpaper, Pages, Stickers, Pet, HomeTiles, LockScreen, WeatherCity, Units, StepGoal,
-        NotesFolder, Photos, RadioApp, Permissions, KeyTester, HomeApp, Credits, Updates,
+        NotesFolder, Photos, RadioApp, MagnifierApp, Permissions, KeyTester, HomeApp, Credits, Updates,
     }
 
     enum class Perm { Steps, Location, Brightness, Silent, LockScreen, Inbox }
@@ -184,7 +185,8 @@ class SettingsPanel(
         Row.StepGoal -> "${s.stepGoal}"
         Row.NotesFolder -> s.notesName.ifEmpty { "none" }
         Row.Photos -> "${state.photos.favourites.size}"
-        Row.RadioApp -> state.radioEntry()?.label ?: "not set"
+        Row.RadioApp -> state.roleEntry(AppRole.Radio)?.label ?: "not set"
+        Row.MagnifierApp -> state.roleEntry(AppRole.Magnifier)?.label ?: "not set"
         Row.Permissions -> "${Perm.entries.count { granted(it) }} / ${Perm.entries.size}"
         Row.Updates -> if (s.updateCheck) "on" else "off"
         Row.KeyTester, Row.HomeApp, Row.Credits -> ""
@@ -203,7 +205,8 @@ class SettingsPanel(
         Row.StepGoal -> "Step goal"
         Row.NotesFolder -> "Notes folder…"
         Row.Photos -> "Photos…"
-        Row.RadioApp -> "Radio app…"
+        Row.RadioApp -> "${AppRole.Radio.label}…"
+        Row.MagnifierApp -> "${AppRole.Magnifier.label}…"
         Row.Permissions -> "Permissions…"
         Row.KeyTester -> "Key tester"
         Row.HomeApp -> "Home app…"
@@ -281,7 +284,8 @@ class SettingsPanel(
             Row.StepGoal -> stepGoal(+1)
             Row.NotesFolder -> state.pickNotesFolder()
             Row.Photos -> { photoRow = 0; mode = Mode.Photos }
-            Row.RadioApp -> openRadio()
+            Row.RadioApp -> openRole(AppRole.Radio)
+            Row.MagnifierApp -> openRole(AppRole.Magnifier)
             Row.Permissions -> { permFocus = 0; mode = Mode.Permissions }
             Row.KeyTester -> { onClose(); state.openKeyTester() }
             Row.HomeApp -> { onClose(); app.kawaii95.launcher.home.openHomeSettings(context) }
@@ -350,18 +354,29 @@ class SettingsPanel(
         leaveTileApps()
     }
 
-    /** Opens the app list for the radio widget. [direct] = from the widget, so Back closes the window. */
-    fun openRadio(direct: Boolean = false) {
+    /** The button whose app is being picked. */
+    var role by mutableStateOf(AppRole.Radio)
+        private set
+
+    /** Opens the app list for [role]. [direct] = from the button itself, so Back closes the window. */
+    fun openRole(role: AppRole, direct: Boolean = false) {
+        this.role = role
         directTile = direct
-        val now = state.radioEntry()
+        val now = state.roleEntry(role)
         appFocus = if (now == null) 0 else apps.indexOfFirst { it.component == now.component }.let { if (it < 0) 0 else it + 1 }
-        mode = Mode.RadioApps
+        mode = Mode.RoleApps
     }
 
     /** [i] 0 = back to the default, else apps[i - 1]. */
-    fun pickRadioApp(i: Int) {
-        s.radioApp = if (i == 0) "" else apps.getOrNull(i - 1)?.component?.packageName ?: return
-        if (directTile) onClose() else { mode = Mode.Menu; row = Row.RadioApp.ordinal }
+    fun pickRoleApp(i: Int) {
+        s.setRoleApp(role, if (i == 0) "" else apps.getOrNull(i - 1)?.component?.packageName ?: return)
+        leaveRoleApps()
+    }
+
+    private fun leaveRoleApps() {
+        if (directTile) return onClose()
+        mode = Mode.Menu
+        row = (if (role == AppRole.Radio) Row.RadioApp else Row.MagnifierApp).ordinal
     }
 
     private fun leaveTileApps() {
@@ -473,7 +488,7 @@ class SettingsPanel(
         when (mode) {
             Mode.Menu -> onClose()
             Mode.TileApps -> leaveTileApps()
-            Mode.RadioApps -> if (directTile) onClose() else { mode = Mode.Menu; row = Row.RadioApp.ordinal }
+            Mode.RoleApps -> leaveRoleApps()
             Mode.City -> mode = Mode.Weather
             Mode.Tiles -> { mode = Mode.Menu; row = Row.HomeTiles.ordinal }
             Mode.RemoveFav -> mode = Mode.Photos
@@ -537,7 +552,7 @@ class SettingsPanel(
                 in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> if (release) openTile(code - KeyEvent.KEYCODE_1)
                 else -> if (ok && release) openTile(tileSlot)
             }
-            Mode.TileApps, Mode.RadioApps -> {
+            Mode.TileApps, Mode.RoleApps -> {
                 val n = apps.size + 1
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_UP -> if (down) appFocus = (appFocus - 1 + n) % n
@@ -545,7 +560,7 @@ class SettingsPanel(
                     // Left/right jump a screenful.
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (down) appFocus = (appFocus - APP_JUMP).coerceAtLeast(0)
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) appFocus = (appFocus + APP_JUMP).coerceAtMost(n - 1)
-                    else -> if (ok && release) { if (mode == Mode.RadioApps) pickRadioApp(appFocus) else pickTileApp(appFocus) }
+                    else -> if (ok && release) { if (mode == Mode.RoleApps) pickRoleApp(appFocus) else pickTileApp(appFocus) }
                 }
             }
             Mode.Weather -> {

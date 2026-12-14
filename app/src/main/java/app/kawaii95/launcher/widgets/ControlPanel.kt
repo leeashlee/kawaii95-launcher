@@ -96,10 +96,7 @@ class ControlPanel(private val context: Context) {
                 if (!atLeastM) return
                 runCatching { cameras.setTorchMode(id, !torchOn) }.onFailure { toast("Flashlight is busy") }
             }
-            Control.Zoom -> launch(
-                context.packageManager.getLaunchIntentForPackage("com.hnlens.magnifying"),
-                "No magnifier app",
-            )
+            Control.Zoom -> Unit // opens the picked app: see LauncherState.activateTool
             Control.Sound -> cycleRinger()
             Control.Brightness -> cycleBrightness()
         }

@@ -38,6 +38,7 @@ import app.kawaii95.launcher.W_PHOTO
 import app.kawaii95.launcher.photos.PhotoSpot
 import app.kawaii95.launcher.photos.Slot
 import app.kawaii95.launcher.W_RADIO
+import app.kawaii95.launcher.programs.AppRole
 import app.kawaii95.launcher.W_STEPS
 import app.kawaii95.launcher.W_WEATHER
 import app.kawaii95.launcher.components.PixelAssetImage
@@ -235,7 +236,7 @@ private fun ProgressBar(fraction: Float) {
 @Composable
 private fun RadioWindow(state: LauncherState, focused: Boolean, compact: Boolean, modifier: Modifier) {
     val t = LocalK95.current
-    val radio = state.radioEntry()
+    val radio = state.roleEntry(AppRole.Radio)
     WidgetWindow("♪ radio.exe", t.selected, focused, { state.activateWidget(W_RADIO) }, modifier) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 14.px, vertical = 10.px),

@@ -218,7 +218,7 @@ bevel and the theme's main color.
 | Button | Action |
 |---|---|
 | Flash | `CameraManager.setTorchMode` |
-| Zoom | Launches the phone's Magnifier app |
+| Zoom | Launches the app chosen in Settings › Magnifier app… (default `com.hnlens.magnifying`, else preselected once by name; with none, OK opens the picker) |
 | Sound | Cycles ring → vibrate (→ silent, only with Do Not Disturb access) via `AudioManager` |
 | Brightness | Cycles 25 / 50 / 77 / 100 % via `Settings.System.SCREEN_BRIGHTNESS`. Needs "Modify system settings"; without it the button opens that system page |
 
@@ -426,6 +426,7 @@ SharedPreferences (`k95`; see `settings/Settings.kt`).
 | Step goal | 3000–15000; ◀ ▶ or OK |
 | Notes folder… | The folder the notes widget reads |
 | Radio app… | The app the radio widget opens |
+| Magnifier app… | The app the control panel's Zoom button opens |
 | Permissions… | Step counter, brightness, silent mode, lock screen, lock inbox: shows each one's state; OK opens the system page |
 | Key tester | Prints `keyCode` and `scanCode` for every key |
 | Home app… | Set Kawaii 95 as the default Home app |

@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import app.kawaii95.launcher.Page
+import app.kawaii95.launcher.programs.AppRole
 import app.kawaii95.launcher.theme.K95Colors
 import app.kawaii95.launcher.theme.K95Themes
 import kotlin.properties.ReadWriteProperty
@@ -45,9 +46,20 @@ class Settings(context: Context) {
 
     var stepGoal by int("step_goal", 6000)
 
-    /** Radio widget: the package it opens ("" = the old default). Auto-detected once, see widgets/RadioDetect. */
-    var radioApp by string("radio_app", "")
-    var radioDetected by bool("radio_detected", false)
+    /** The package each [AppRole] button opens ("" = its default), and whether detection has run. */
+    private var radioApp by string("radio_app", "")
+    private var radioDetected by bool("radio_detected", false)
+    private var magnifierApp by string("magnifier_app", "")
+    private var magnifierDetected by bool("magnifier_detected", false)
+
+    fun roleApp(role: AppRole) = if (role == AppRole.Radio) radioApp else magnifierApp
+    fun setRoleApp(role: AppRole, pkg: String) {
+        if (role == AppRole.Radio) radioApp = pkg else magnifierApp = pkg
+    }
+    fun roleDetected(role: AppRole) = if (role == AppRole.Radio) radioDetected else magnifierDetected
+    fun setRoleDetected(role: AppRole) {
+        if (role == AppRole.Radio) radioDetected = true else magnifierDetected = true
+    }
 
     /** Ask GitHub once a day whether a newer release exists (see update/UpdateChecker). On by default. */
     var updateCheck by bool("update_check", true)

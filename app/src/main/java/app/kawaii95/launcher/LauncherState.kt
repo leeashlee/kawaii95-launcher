@@ -32,6 +32,7 @@ import app.kawaii95.launcher.home.openHomeSettings
 import app.kawaii95.launcher.programs.AppCatalog
 import app.kawaii95.launcher.programs.AppEditor
 import app.kawaii95.launcher.programs.AppEntry
+import app.kawaii95.launcher.programs.AppRole
 import app.kawaii95.launcher.photos.FrameMenu
 import app.kawaii95.launcher.photos.PhotoStore
 import app.kawaii95.launcher.photos.Slot
@@ -67,7 +68,6 @@ enum class Page(val label: String, val showTime: Boolean) {
 const val APPS_PER_PAGE = 9
 const val REQ_STEPS = 95
 const val REQ_LOCATION = 96
-private const val RADIO_DEFAULT = "com.hnlens.fmradio"
 private const val CREDITS_STEP = 90f
 
 /** Widgets page focus stops: weather on top, steps and radio below it. */
@@ -251,22 +251,24 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         pressed = -1
     }
 
-    /** The app the radio widget opens: the picked one, else the old default; null if not installed. */
-    fun radioEntry(): AppEntry? {
-        val pkg = settings.radioApp.ifEmpty { RADIO_DEFAULT }
+    /** The app a button opens: the picked one, else its default; null if not installed. */
+    fun roleEntry(role: AppRole): AppEntry? {
+        val pkg = settings.roleApp(role).ifEmpty { role.default }
         return apps.firstOrNull { it.component.packageName == pkg }
     }
 
+    fun openRole(role: AppRole) = roleEntry(role)?.let { catalog.launch(it) } ?: openRolePicker(role)
+
     fun updateApps(list: List<AppEntry>) {
         apps = list
-        // First run: preselect an FM radio app if one is installed (once; never overrides a choice).
-        if (list.isNotEmpty() && !settings.radioDetected) {
-            settings.radioDetected = true
-            if (settings.radioApp.isEmpty()) {
-                app.kawaii95.launcher.widgets.detectRadioApp(list)?.let { settings.radioApp = it.component.packageName }
+        // First run: preselect the radio and magnifier apps (once; never overrides a choice).
+        if (list.isNotEmpty()) for (role in AppRole.entries) {
+            if (settings.roleDetected(role)) continue
+            settings.setRoleDetected(role)
+            if (settings.roleApp(role).isEmpty()) {
+                role.detect(list)?.let { settings.setRoleApp(role, it.component.packageName) }
             }
         }
-        app.kawaii95.launcher.lock.AppListCache.apps = list
         // After a rename the list re-sorts: keep focus on the app being edited.
         editor?.let { ed ->
             val i = list.indexOfFirst { it.component == ed.app.component }
@@ -331,11 +333,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         settingsPanel = newPanel().also { it.openTile(slot, direct = true) }
     }
 
-    /** Radio widget with no radio app: pick one right away. */
-    fun openRadioPicker() {
+    /** A button with no app to open: pick one right away. */
+    fun openRolePicker(role: AppRole) {
         startOpen = false
         pressed = -1
-        settingsPanel = newPanel().also { it.openRadio(direct = true) }
+        settingsPanel = newPanel().also { it.openRole(role, direct = true) }
     }
 
     /** After returning from the system settings: permission rows and widgets re-read their state. */
@@ -728,7 +730,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                 }
                 else -> toast("${steps.today()} steps today")
             }
-            W_RADIO -> radioEntry()?.let { catalog.launch(it) } ?: openRadioPicker()
+            W_RADIO -> openRole(AppRole.Radio)
             W_PHOTO -> activateFrame(Slot.WidgetsSpot)
         }
     }
@@ -740,16 +742,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         } else if (stop == T_NOTES) {
             if (notes.hasFolder) notes.open() else pickNotesFolder()
         } else {
-            controls.activate(Control.entries[stop - 1])
-        }
-    }
-
-    private fun openPackage(pkg: String, fail: String) {
-        val i = context.packageManager.getLaunchIntentForPackage(pkg) ?: return toast(fail)
-        try {
-            context.startActivity(i)
-        } catch (_: ActivityNotFoundException) {
-            toast(fail)
+            val control = Control.entries[stop - 1]
+            if (control == Control.Zoom) openRole(AppRole.Magnifier) else controls.activate(control)
         }
     }
 
