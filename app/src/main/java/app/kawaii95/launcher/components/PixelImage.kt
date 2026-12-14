@@ -183,7 +183,7 @@ fun PixelGif(path: String, scale: Int, modifier: Modifier = Modifier, animate: B
     var frame by remember(gif) { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    if (gif.frames.size > 1 && animate) {
+    if (gif.frames.size > 1 && animate && LocalOnScreen.current) {
         LaunchedEffect(gif, lifecycleOwner) {
             lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {

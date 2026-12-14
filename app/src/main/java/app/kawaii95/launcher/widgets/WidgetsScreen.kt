@@ -45,6 +45,7 @@ import app.kawaii95.launcher.components.PixelAssetImage
 import app.kawaii95.launcher.components.PixelGif
 import app.kawaii95.launcher.components.PixelGrid
 import app.kawaii95.launcher.components.ControlIcons
+import app.kawaii95.launcher.components.LocalOnScreen
 import app.kawaii95.launcher.components.Win95Window
 import app.kawaii95.launcher.components.cached
 import app.kawaii95.launcher.components.cachedWithMargin
@@ -63,7 +64,10 @@ import app.kawaii95.launcher.util.px
 @Composable
 internal fun WhileStarted(key: Any?, block: suspend () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(key, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { block() } }
+    val onScreen = LocalOnScreen.current
+    LaunchedEffect(key, lifecycle, onScreen) {
+        if (onScreen) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { block() }
+    }
 }
 
 /** A window that is one focus stop: dotted ring when focused, tap to activate. */

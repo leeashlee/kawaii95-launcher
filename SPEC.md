@@ -74,6 +74,8 @@ full size.
   directions.
 - **Page change** slides the windows sideways (~220 ms). The status strip and taskbar stay put.
   Flipping Programs' app pages and Dial's grid pages slides the same way.
+  The next and previous pages are built ahead while idle (not drawn, no animations or sensors), and
+  the slide starts once the incoming page is ready (`components/PageCarousel.kt`).
 - **Keys 1–9** activate the matching tile or slot on pages with a 3×3 grid.
 - **D-pad up/down/left/right** moves focus. **OK** activates.
 

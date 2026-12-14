@@ -2,12 +2,6 @@ package app.kawaii95.launcher
 
 import app.kawaii95.launcher.util.dpx
 import app.kawaii95.launcher.util.ScreenScale
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -27,11 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntOffset
 import app.kawaii95.launcher.components.CoverAssetImage
 import app.kawaii95.launcher.components.MenuRow
+import app.kawaii95.launcher.components.PageCarousel
 import app.kawaii95.launcher.components.Taskbar
 import app.kawaii95.launcher.credits.CreditsWindow
+import app.kawaii95.launcher.dial.DIAL_PAGES
 import app.kawaii95.launcher.dial.DialContent
 import app.kawaii95.launcher.dial.DialMenuWindow
 import app.kawaii95.launcher.dial.HoldChip
@@ -73,7 +68,6 @@ fun LauncherRoot(state: LauncherState) {
 }
 
 private const val SWIPE_PX = 80f
-private const val SLIDE_MS = 220
 
 /** What the content area shows: a launcher page, and for Programs / Dial which of its sub-pages. */
 private data class PageKey(val page: Page, val appPage: Int) {
@@ -97,15 +91,41 @@ private fun PageFrame(state: LauncherState) {
                 .padding(K95Size.SCREEN_PADDING.px),
             verticalArrangement = Arrangement.spacedBy(K95Size.WINDOW_GAP.px),
         ) {
-            AnimatedContent(
-                targetState = PageKey(
-                    state.page,
-                    when (state.page) {
-                        Page.Programs -> state.appPage
-                        Page.Dial -> state.dialPage
-                        else -> 0
-                    },
-                ),
+            // Every page in ring order, Programs' and Dial's sub-pages included.
+            val ring = state.visiblePages().flatMap { page ->
+                when (page) {
+                    Page.Programs -> List(state.appPageCount) { PageKey(page, it) }
+                    Page.Dial -> List(DIAL_PAGES) { PageKey(page, it) }
+                    else -> listOf(PageKey(page, 0))
+                }
+            }
+            val target = PageKey(
+                state.page,
+                when (state.page) {
+                    Page.Programs -> state.appPage
+                    Page.Dial -> state.dialPage
+                    else -> 0
+                },
+            )
+            val at = ring.indexOf(target)
+            PageCarousel(
+                target = target,
+                // Next first: it is the likelier move.
+                neighbours = if (at < 0) emptyList() else {
+                    listOf(ring[(at + 1) % ring.size], ring[(at - 1 + ring.size) % ring.size]).distinct() - target
+                },
+                direction = { old, new ->
+                    // The shown pages form a ring: the first (Home) sits to the right of the last (Programs).
+                    val shown = state.visiblePages()
+                    when {
+                        old.page == shown.last() && new.page == shown.first() -> 1
+                        old.page == shown.first() && new.page == shown.last() -> -1
+                        new.pos(shown) > old.pos(shown) -> 1
+                        else -> -1
+                    }
+                },
+                // Travel one content width plus the screen margin, so a page leaves exactly at the edge.
+                gap = K95Size.SCREEN_PADDING.dpx.toInt(),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -119,24 +139,6 @@ private fun PageFrame(state: LauncherState) {
                             },
                         ) { _, amount -> dx += amount }
                     },
-                transitionSpec = {
-                    // The shown pages form a ring: the first (Home) sits to the right of the last (Programs).
-                    val shown = state.visiblePages()
-                    val from = initialState.page
-                    val to = targetState.page
-                    val dir = when {
-                        from == shown.last() && to == shown.first() -> 1
-                        from == shown.first() && to == shown.last() -> -1
-                        targetState.pos(shown) > initialState.pos(shown) -> 1
-                        else -> -1
-                    }
-                    // Travel one content width plus the screen margin, so a page leaves exactly at the edge.
-                    val travel = { w: Int -> w + K95Size.SCREEN_PADDING }
-                    val ease = tween<IntOffset>(SLIDE_MS, easing = FastOutSlowInEasing)
-                    slideInHorizontally(ease) { travel(it) * dir } togetherWith
-                        slideOutHorizontally(ease) { -travel(it) * dir }
-                },
-                label = "page",
             ) { key ->
                 Column(
                     Modifier.fillMaxSize(),
