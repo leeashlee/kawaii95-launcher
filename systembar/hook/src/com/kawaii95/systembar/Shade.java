@@ -107,6 +107,10 @@ final class Shade {
 
     // --- helpers -------------------------------------------------------------------------
 
+    static void hookCtorsPublic(ClassLoader cl, String cls, XC_MethodHook h) {
+        hookCtors(cl, cls, h);
+    }
+
     static void hookAllPublic(ClassLoader cl, String cls, String name, XC_MethodHook h) {
         hookAll(cl, cls, name, h);
     }

@@ -31,6 +31,11 @@ final class Notifs {
     static final WindowBox inbox = new WindowBox("inbox", 2);
 
     static void install(ClassLoader cl) {
+        // Square corners: notification rows, groups and the shelf round to this radius.
+        Shade.hookCtorsPublic(cl, P + "statusbar.notification.RoundableState", new OnRadius());
+        Shade.hookAllPublic(cl, P + "statusbar.notification.RoundableState", "setMaxRadius", new OnRadius());
+        Shade.hookAllPublic(cl, P + "statusbar.notification.row.ExpandableNotificationRow", "onFocusChanged", new OnRowFocus());
+        Shade.hookAllPublic(cl, P + "statusbar.StatusBarIconView", "onDraw", new OnShelfIcon());
         for (String m : new String[]{"onFinishInflate", "setTextColor", "setText", "onConfigurationChanged"})
             Shade.hookAllPublic(cl, P + "statusbar.EmptyShadeView", m, new OnEmpty());
         inbox.icon = QsGlyphs.BY_NAME.get("mail");
@@ -253,6 +258,152 @@ final class Notifs {
         }
     }
 
+    /**
+     * Icons in the overflow shelf: the app's notification icon cut to a 14 x 14 grid, each cell on
+     * or off, drawn in 2 px blocks of theme ink (as the album cover is pixelated); the dot it
+     * shrinks to is a square.
+     */
+    static final class OnShelfIcon extends XC_MethodHook {
+        private static final int GRID = 14;
+        private static final java.util.Map<android.graphics.drawable.Drawable, android.graphics.Bitmap> masks =
+                new java.util.WeakHashMap<>();
+        private static final Paint paint = new Paint();
+
+        static {
+            paint.setFilterBitmap(false);
+            paint.setAntiAlias(false);
+        }
+
+        @Override
+        protected void beforeHookedMethod(MethodHookParam p) {
+            if (!Look.on) return;
+            try {
+                android.widget.ImageView v = (android.widget.ImageView) p.thisObject;
+                android.view.ViewParent box = v.getParent();
+                if (box == null || !(box.getParent() instanceof View)
+                        || !box.getParent().getClass().getName().endsWith("NotificationShelf")) return;
+                Canvas c = (Canvas) p.args[0];
+                Class<?> k = Hook.field(v.getClass(), "mIconAppearAmount").getDeclaringClass();
+                float appear = Hook.field(k, "mIconAppearAmount").getFloat(v);
+                float scale = Hook.field(k, "mIconScale").getFloat(v);
+                float dot = Hook.field(k, "mDotAppearAmount").getFloat(v);
+                int w = v.getWidth(), h = v.getHeight();
+                paint.setColor(Look.ink);
+                android.graphics.drawable.Drawable d = v.getDrawable();
+                if (appear > 0f && d != null) {
+                    android.graphics.Bitmap m = mask(d);
+                    int cell = Math.max(1, Math.round(Look.px(2) * scale * appear));
+                    int side = cell * GRID;
+                    int x = (w - side) / 2, y = (h - side) / 2;
+                    paint.setAlpha(Math.round(255 * Math.min(1f, appear)));
+                    c.drawBitmap(m, null, new android.graphics.Rect(x, y, x + side, y + side), paint);
+                }
+                if (dot > 0f) {
+                    int r = Math.max(Look.px(2), Math.round(Look.px(4) * Math.min(1f, dot)));
+                    paint.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, 2f - dot))));
+                    int size = Hook.field(k, "mStatusBarIconSize").getInt(v);
+                    int cx = size / 2, cy = h / 2;
+                    c.drawRect(cx - r, cy - r, cx + r, cy + r, paint);
+                }
+                paint.setAlpha(255);
+                p.setResult(null);
+            } catch (Throwable t) {
+                Shade.log(t);
+            }
+        }
+
+        /** The drawable's shape as a GRID x GRID alpha mask, cells fully on or off. */
+        private static android.graphics.Bitmap mask(android.graphics.drawable.Drawable d) {
+            android.graphics.Bitmap m = masks.get(d);
+            if (m != null) return m;
+            int big = GRID * 4;
+            android.graphics.Bitmap src = android.graphics.Bitmap.createBitmap(big, big, android.graphics.Bitmap.Config.ARGB_8888);
+            Canvas bc = new Canvas(src);
+            android.graphics.Rect old = new android.graphics.Rect(d.getBounds());
+            d.setBounds(0, 0, big, big);
+            d.draw(bc);
+            d.setBounds(old);
+            int[] px = new int[GRID * GRID];
+            for (int gy = 0; gy < GRID; gy++) {
+                for (int gx = 0; gx < GRID; gx++) {
+                    int sum = 0;
+                    for (int yy = 0; yy < 4; yy++)
+                        for (int xx = 0; xx < 4; xx++) sum += src.getPixel(gx * 4 + xx, gy * 4 + yy) >>> 24;
+                    px[gy * GRID + gx] = sum / 16 >= 110 ? 0xFF000000 : 0;
+                }
+            }
+            src.recycle();
+            m = android.graphics.Bitmap.createBitmap(px, GRID, GRID, android.graphics.Bitmap.Config.ARGB_8888).extractAlpha();
+            masks.put(d, m);
+            return m;
+        }
+    }
+
+    /** RoundableState: no rounded corners (radius 0), so rows, groups and the shelf stay square. */
+    static final class OnRadius extends XC_MethodHook {
+        @Override
+        protected void beforeHookedMethod(MethodHookParam p) {
+            if (Look.on && p.args.length == 1 && p.args[0] instanceof Float) p.args[0] = 0f;
+        }
+
+        @Override
+        protected void afterHookedMethod(MethodHookParam p) {
+            if (!Look.on || p.args.length != 3) return; // the constructor (view, roundable, maxRadius)
+            try {
+                Hook.field(p.thisObject.getClass(), "maxRadius").setFloat(p.thisObject, 0f);
+            } catch (Throwable t) {
+                Shade.log(t);
+            }
+        }
+    }
+
+    /** The keypad focus highlight on a notification: a dotted ink ring, like a focused tile. */
+    static final class OnRowFocus extends XC_MethodHook {
+        @Override
+        protected void afterHookedMethod(MethodHookParam p) {
+            if (!Look.on) return;
+            try {
+                View row = (View) p.thisObject;
+                int id = Look.app().getResources().getIdentifier("focus_highlight_view", "id", "com.android.systemui");
+                View f = id == 0 ? null : row.findViewById(id);
+                if (f != null && f.getVisibility() == View.VISIBLE && !(f.getBackground() instanceof FocusRing))
+                    f.setBackground(new FocusRing());
+            } catch (Throwable t) {
+                Shade.log(t);
+            }
+        }
+    }
+
+    static final class FocusRing extends android.graphics.drawable.Drawable {
+        private final Paint paint = new Paint();
+
+        @Override
+        public void draw(Canvas c) {
+            android.graphics.Rect b = getBounds();
+            int in = Look.px(6), d = Look.px(2);
+            paint.setColor(Look.ink);
+            for (int x = b.left + in; x < b.right - in; x += 2 * d) {
+                c.drawRect(x, b.top + in, x + d, b.top + in + d, paint);
+                c.drawRect(x, b.bottom - in - d, x + d, b.bottom - in, paint);
+            }
+            for (int y = b.top + in; y < b.bottom - in; y += 2 * d) {
+                c.drawRect(b.left + in, y, b.left + in + d, y + d, paint);
+                c.drawRect(b.right - in - d, y, b.right - in, y + d, paint);
+            }
+        }
+
+        @Override
+        public void setAlpha(int a) {}
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter cf) {}
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
     static final class OnRowUpdated extends XC_MethodHook {
         @Override
         protected void afterHookedMethod(MethodHookParam p) {
@@ -278,6 +429,21 @@ final class Notifs {
         @Override
         protected void afterHookedMethod(MethodHookParam p) {
             style((View) p.thisObject);
+            if (!Look.on) return;
+            // An expanded group's header has its own pale background: let the card's show through.
+            for (String f : new String[]{"mNotificationHeader", "mNotificationHeaderLowPriority"}) {
+                try {
+                    View h = (View) Shade.get(p.thisObject, f);
+                    if (h == null) continue;
+                    try {
+                        h.getClass().getMethod("setHeaderBackgroundDrawable", android.graphics.drawable.Drawable.class)
+                                .invoke(h, (Object) null);
+                    } catch (NoSuchMethodException ignored) {}
+                    h.setBackground(null);
+                } catch (Throwable t) {
+                    // not a children container (HybridNotificationView.bind also lands here)
+                }
+            }
         }
     }
 
