@@ -56,8 +56,7 @@ public final class Hook implements IXposedHookLoadPackage {
         // This SystemUI isn't on lp.classLoader yet: wait for its Application and use its loader.
         try {
             XposedBridge.hookMethod(android.app.Instrumentation.class.getDeclaredMethod(
-                    "callApplicationOnCreate", android.app.Application.class), new OnApp()); Prof.watch(android.app.Instrumentation.class.getDeclaredMethod(
-                    "callApplicationOnCreate", android.app.Application.class));
+                    "callApplicationOnCreate", android.app.Application.class), new OnApp());
         } catch (Throwable t) {
             XposedBridge.log("k95bar: " + t);
         }
@@ -96,7 +95,7 @@ public final class Hook implements IXposedHookLoadPackage {
     private static void hook(ClassLoader cl, String cls, String name, XC_MethodHook h, Class<?>... args) {
         try {
             Method m = Class.forName(cls, false, cl).getDeclaredMethod(name, args);
-            XposedBridge.hookMethod(m, h); Prof.watch(m);
+            XposedBridge.hookMethod(m, h);
         } catch (Throwable t) {
             XposedBridge.log("k95bar: can't hook " + cls + "." + name + ": " + t);
         }

@@ -78,7 +78,6 @@ final class Shade {
         hookAll(cl, P + "qs.QSPanel", "updatePadding", new OnPanelPadding());
         hookAll(cl, P + "qs.QuickQSPanel", "updatePadding", new OnPanelPadding());
         hookAll(cl, P + "qs.QSContainerImpl", "dispatchDraw", new OnQsDraw());
-        Prof.traceLayouts();
         hookAll(cl, P + "qs.PagedTileLayout", "updateSelected", new OnPage());
         hookAll(cl, P + "statusbar.phone.ScrimController", "transitionTo", new OnScrimState());
         hookAll(cl, P + "scrim.ScrimView", "onDraw", new OnScrimDraw());
@@ -97,10 +96,10 @@ final class Shade {
         hookAll(cl, P + "settings.brightness.BrightnessSliderView", "onFinishInflate", new OnSlider());
         // Header texts: SystemUI re-applies its own font and colour; ours wins.
         try {
-            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("setTypeface", android.graphics.Typeface.class, int.class), new KeepFace()); Prof.watch(TextView.class.getDeclaredMethod("setTypeface", android.graphics.Typeface.class, int.class));
-            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("setTypeface", android.graphics.Typeface.class), new KeepFace()); Prof.watch(TextView.class.getDeclaredMethod("setTypeface", android.graphics.Typeface.class));
-            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("setTextColor", int.class), new KeepColor()); Prof.watch(TextView.class.getDeclaredMethod("setTextColor", int.class));
-            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("setTextColor", android.content.res.ColorStateList.class), new KeepColor()); Prof.watch(TextView.class.getDeclaredMethod("setTextColor", android.content.res.ColorStateList.class));
+            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("setTypeface", android.graphics.Typeface.class, int.class), new KeepFace());
+            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("setTypeface", android.graphics.Typeface.class), new KeepFace());
+            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("setTextColor", int.class), new KeepColor());
+            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("setTextColor", android.content.res.ColorStateList.class), new KeepColor());
         } catch (Throwable e) {
             log(e);
         }
@@ -117,7 +116,7 @@ final class Shade {
             int n = 0;
             for (Method m : Class.forName(cls, false, cl).getDeclaredMethods()) {
                 if (m.getName().equals(name)) {
-                    XposedBridge.hookMethod(m, h); Prof.watch(m);
+                    XposedBridge.hookMethod(m, h);
                     n++;
                 }
             }
@@ -130,7 +129,7 @@ final class Shade {
     private static void hookCtors(ClassLoader cl, String cls, XC_MethodHook h) {
         try {
             for (java.lang.reflect.Constructor<?> c : Class.forName(cls, false, cl).getDeclaredConstructors()) {
-                XposedBridge.hookMethod(c, h); Prof.watch(c);
+                XposedBridge.hookMethod(c, h);
             }
         } catch (Throwable e) {
             XposedBridge.log("k95bar: can't hook " + cls + "(): " + e);
@@ -582,7 +581,6 @@ final class Shade {
                 scrims = p.thisObject;
                 Object s = get(p.thisObject, "mState");
                 String now = s == null ? "" : s.toString();
-                if (!now.equals(scrimState)) android.util.Log.w("k95bar", "scrim state " + now);
                 scrimState = now;
             } catch (Throwable e) {
                 log(e);
