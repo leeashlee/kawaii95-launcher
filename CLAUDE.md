@@ -24,7 +24,7 @@ https://claude.ai/artifact/KZ9jUSvYNqZaSmAfapsoPa
 | Inner screen | **480 × 800 px, density 220** (1 dp = 1.375 px) |
 | Outer screen | 284 × 240, a *private* system display, **not reachable by this app** |
 | Input | Physical T9 keypad + D-pad + call/end keys, plus a touchscreen |
-| Root | **Not rooted.** The launcher must work without root. |
+| Root | Rooted with Magisk + Zygisk + Vector (LSPosed fork), for the optional modules in `subdisplay/` (outer screen) and `systembar/` (status bar). **The launcher itself must still work without root.** |
 
 Consequences:
 - Build for `armeabi-v7a` if you add native code (avoid native code if you can).
