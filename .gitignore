@@ -22,3 +22,7 @@ subdisplay/work/
 subdisplay/*.jks
 subdisplay/target/
 subdisplay/__pycache__/
+
+# Status-bar Magisk module: build output, signing key
+systembar/out/
+systembar/work/
