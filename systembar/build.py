@@ -11,6 +11,7 @@ Plain javac + d8 against android.jar and the compile-only Xposed API 82 stubs in
 subdisplay/hook/stubs, like the outer-screen hook: no Gradle, no download. Nothing here comes
 from a paid pack: the art is code (TrayView.java, QsGlyphs.java from the CC0 Lucid pack) and the fonts are SIL OFL, so the zip can be shared.
 """
+import glob
 import os
 import shutil
 import subprocess
@@ -75,6 +76,9 @@ def build_apk():
     with zipfile.ZipFile(wd + "/unsigned.apk", "a", zipfile.ZIP_STORED) as zf:
         for font in FONTS:
             zf.write(font, "assets/" + os.path.basename(font))
+        # The SIL OFL travels with the fonts it covers.
+        for lic in sorted(glob.glob(os.path.join(REPO, "licenses", "fonts", "*.txt"))):
+            zf.write(lic, "assets/licenses/" + os.path.basename(lic))
     run([ZIPALIGN, "-f", "-p", "4", wd + "/unsigned.apk", wd + "/aligned.apk"])
     apk = os.path.join(OUT, "Kawaii95Bar.apk")
     run([APKSIGNER, "sign", "--ks", KEY, "--ks-pass", "pass:kawaii95", "--out", apk, wd + "/aligned.apk"])
@@ -94,6 +98,8 @@ def make_module(apk):
                     zf.write(p, os.path.relpath(p, mod))
         # inert unless LSPosed is installed and the module is enabled for SystemUI
         zf.write(apk, "system/product/app/Kawaii95Bar/Kawaii95Bar.apk")
+        for lic in sorted(glob.glob(os.path.join(REPO, "licenses", "fonts", "*.txt"))):
+            zf.write(lic, "licenses/" + os.path.basename(lic))
     return z
 
 
