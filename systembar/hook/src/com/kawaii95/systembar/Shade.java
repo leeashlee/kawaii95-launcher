@@ -1,6 +1,7 @@
 package com.kawaii95.systembar;
 
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.Paint;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -87,6 +88,22 @@ final class Shade {
         hookAll(cl, P + "shade.ShadeHeaderController", "updateQsHeader", new OnHeader());
         hookAll(cl, P + "shade.ShadeHeaderController", "onViewAttached", new OnHeader());
         hookAll(cl, P + "shade.ShadeHeaderController", "onInit", new OnHeader());
+        hookAll(cl, P + "shade.ShadeHeaderController", "updateHeaderLayoutByResources", new OnHeader());
+        // The header clock's text stays see-through (the time is in the tray), whatever re-tints it.
+        try {
+            XposedBridge.hookMethod(TextView.class.getMethod("setTextColor", int.class), new KeepClockHidden());
+            XposedBridge.hookMethod(TextView.class.getMethod("setTextColor", android.content.res.ColorStateList.class),
+                    new KeepClockHidden());
+            XposedBridge.hookMethod(TextView.class.getDeclaredMethod("onDraw", Canvas.class), new KeepClockHidden());
+            XposedBridge.hookMethod(ViewGroup.class.getDeclaredMethod("dispatchTouchEvent", android.view.MotionEvent.class),
+                    new OnTitleTouch());
+        } catch (Throwable err) {
+            log(err);
+        }
+        // The header stays in its slim (quick) layout in both views: it is the taskbar.
+        hookAll(cl, P + "shade.ShadeHeaderController", "updatePosition", new OnHeaderPosition());
+        // The header clock's tap is the taskbar's Start button: it opens the launcher.
+        hookAll(cl, P + "shade.ShadeHeaderController", "launchClockActivity$app_release", new OnStart());
         for (String m : new String[] {"updateShowPercent", "updatePercentView", "updatePercentText",
                 "scaleBatteryMeterViews", "onConfigurationChanged", "onBatteryUnknownStateChanged"})
             hookAll(cl, P + "battery.BatteryMeterView", m, new Hook.OnBatteryMeasure());
@@ -406,9 +423,15 @@ final class Shade {
         }
     }
 
+    /** How much lower the full panel starts than the quick one (stock), in design px. */
+    static final int BIG_HEADER_ROOM = 104;
+
     /** Room for the title bar above the first row, the bevel at the sides, the shadow. */
     static void pad(View panel) {
         int extraTop = Look.px(WindowBox.TITLE + PAD), side = Look.px(PAD);
+        // The full panel leaves room for the big header; the taskbar header is slim in both
+        // views, so settings.exe sits at the same height as in the quick view.
+        if (!panel.getClass().getName().endsWith("QuickQSPanel")) extraTop -= Look.px(BIG_HEADER_ROOM);
         Integer done = paddedTop.get(panel);
         int top = panel.getPaddingTop();
         if (done == null || done != top) {
@@ -494,6 +517,12 @@ final class Shade {
             if (!Look.on) return;
             try {
                 ViewGroup qs = (ViewGroup) p.thisObject;
+                window.clearHits();
+                Music.win.clearHits();
+                window.owner = qs;
+                Music.win.owner = qs;
+                if (window.onSize == null) window.onSize = () ->
+                        WindowBox.statusBar(window.size == WindowBox.MAXIMIZE ? "expandSettingsPanel" : "expandNotificationsPanel");
                 if (qsView == null || qsView.get() != qs) qsView = new java.lang.ref.WeakReference<View>(qs);
                 // Shade shut, or closing past it: nothing (SystemUI hides its own pieces by fading
                 // and clipping them, which our drawing doesn't get).
@@ -537,6 +566,7 @@ final class Shade {
                 window.top = 0;
                 window.bottom = -1;
                 window.showPages = e > 0.5f;
+                window.size = e > 0.5f ? WindowBox.MINIMIZE : WindowBox.MAXIMIZE;
                 window.setBounds(Math.round(a[0] + (b[0] - a[0]) * e), top, Math.round(a[2] + (b[2] - a[2]) * e), bottom);
                 // Cut off at the shade's edge as it's pulled or closed.
                 Canvas c = (Canvas) p.args[0];
@@ -753,6 +783,9 @@ final class Shade {
                 Look.init(clock.getContext());
                 if (!Look.on) return;
                 header(clock, Look.numbers);
+                // The time moves into the tray; the clock's place (and touch area) is the Start button.
+                hiddenClocks.add(clock);
+                clock.setTextColor(0);
                 header((TextView) get(h, "date"), Look.body);
                 header((TextView) get(h, "no_carrier_text"), Look.body);
                 header((TextView) get(h, "shade_carrier_text"), Look.body);
@@ -773,6 +806,20 @@ final class Shade {
                 Object battery = get(h, "batteryIcon");
                 if (battery instanceof ViewGroup)
                     Hook.headerTray((ViewGroup) get(h, "iconContainer"), (ViewGroup) battery);
+                TrayView tray = Hook.trays.get(get(h, "iconContainer"));
+                if (tray != null) tray.showClock();
+                if (!(head.getBackground() instanceof Taskbar)) {
+                    final Taskbar bar = taskbars.containsKey(head) ? taskbars.get(head) : new Taskbar(clock);
+                    taskbars.put(head, bar);
+                    head.setBackground(bar);
+                    final View band = head;
+                    Rect r = bar.start(new Rect(0, 0, Look.px(480), Look.px(48)));
+                    clock.setMinWidth(r.right);
+                    clock.setOnTouchListener((v, e) -> {
+                        band.postInvalidateOnAnimation();
+                        return false;
+                    });
+                }
             } catch (Throwable e) {
                 log(e);
             }
@@ -780,6 +827,79 @@ final class Shade {
     }
 
     private static final int CARRIER_TAG = 0x6b950001;
+
+    static final Set<TextView> hiddenClocks = Collections.newSetFromMap(new WeakHashMap<>());
+    static final java.util.Map<View, Taskbar> taskbars = new WeakHashMap<>();
+
+    /** Taps on the windows' title bar buttons, through the view each window is drawn on. */
+    static final class OnTitleTouch extends XC_MethodHook {
+        @Override
+        protected void beforeHookedMethod(MethodHookParam p) {
+            if (!Look.on) return;
+            try {
+                Boolean r = Notifs.listTouch(p.thisObject, (android.view.MotionEvent) p.args[0]);
+                if (r != null) {
+                    p.setResult(r);
+                    return;
+                }
+            } catch (Throwable t) {
+                log(t);
+            }
+            for (WindowBox w : WindowBox.all) {
+                if (w.owner != p.thisObject) continue;
+                try {
+                    Boolean r = w.touch((android.view.MotionEvent) p.args[0]);
+                    if (r != null) {
+                        p.setResult(r);
+                        return;
+                    }
+                } catch (Throwable t) {
+                    log(t);
+                }
+            }
+        }
+    }
+
+    static final class KeepClockHidden extends XC_MethodHook {
+        @Override
+        protected void beforeHookedMethod(MethodHookParam p) {
+            if (hiddenClocks.isEmpty() || !Look.on || !hiddenClocks.contains(p.thisObject)) return;
+            if (p.args[0] instanceof Canvas) p.setResult(null); // onDraw: the Start button is drawn there
+            else p.args[0] = p.args[0] instanceof Integer ? (Object) 0 : android.content.res.ColorStateList.valueOf(0);
+        }
+    }
+
+    static final class OnHeaderPosition extends XC_MethodHook {
+        @Override
+        protected void beforeHookedMethod(MethodHookParam p) {
+            if (!Look.on) return;
+            try {
+                Object header = get(p.thisObject, "header");
+                header.getClass().getMethod("setProgress", float.class).invoke(header, 0f);
+                p.setResult(null);
+            } catch (Throwable e) {
+                log(e);
+            }
+        }
+    }
+
+    static final class OnStart extends XC_MethodHook {
+        @Override
+        protected void beforeHookedMethod(MethodHookParam p) {
+            if (!Look.on) return;
+            try {
+                android.content.Intent home = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                        .addCategory(android.content.Intent.CATEGORY_HOME)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                Object starter = get(p.thisObject, "activityStarter");
+                starter.getClass().getMethod("postStartActivityDismissingKeyguard", android.content.Intent.class, int.class)
+                        .invoke(starter, home, 0);
+                p.setResult(null);
+            } catch (Throwable e) {
+                log(e);
+            }
+        }
+    }
 
     /** The "Open ⌄" button under the quick tiles: a bevelled pixel button like Manage. */
     static final class OnOpenButton extends XC_MethodHook {

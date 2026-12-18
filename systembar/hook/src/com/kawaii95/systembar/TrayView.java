@@ -117,6 +117,23 @@ final class TrayView extends View {
         return null;
     }
 
+    /** The header's tray also shows the time at its right end, like the Win95 taskbar. */
+    private boolean clock;
+    private final Runnable tick = () -> {
+        requestLayout();
+        invalidate();
+    };
+
+    void showClock() {
+        if (clock) return;
+        clock = true;
+        requestLayout();
+    }
+
+    private String time() {
+        return android.text.format.DateFormat.getTimeFormat(getContext()).format(new java.util.Date());
+    }
+
     private String pct() {
         return s.batteryPct + "%";
     }
@@ -125,7 +142,7 @@ final class TrayView extends View {
     private int[] items() {
         int a = Look.art;
         int cell = ICON_SCALE * a;
-        int[] w = new int[8 + Glyphs.ORDER.length];
+        int[] w = new int[9 + Glyphs.ORDER.length];
         int n = 0;
         for (String k : Glyphs.ORDER) if (shows(k)) w[n++] = Pix.gridW(Glyphs.BY_SLOT.get(k)) * cell;
         if (s.headset) w[n++] = Pix.gridW(HEADSET) * cell;
@@ -137,6 +154,7 @@ final class TrayView extends View {
         if (s.wifiLevel >= 0) w[n++] = Pix.gridW(WIFI) * cell;
         w[n++] = 28 * a;
         w[n++] = (int) Math.ceil(text.measureText(pct()));
+        if (clock) w[n++] = gap + (int) Math.ceil(text.measureText(time()));
         int[] out = new int[n];
         System.arraycopy(w, 0, out, 0, n);
         return out;
@@ -199,6 +217,13 @@ final class TrayView extends View {
         text.setColor(ink);
         text.getTextBounds("0", 0, 1, bounds);
         c.drawText(t, x, Math.round(cy + bounds.height() / 2f), text);
+        if (clock) {
+            x += text.measureText(t) + 2 * gap;
+            c.drawText(time(), x, Math.round(cy + bounds.height() / 2f), text);
+            long now = System.currentTimeMillis();
+            removeCallbacks(tick);
+            postDelayed(tick, 60_000 - now % 60_000 + 50);
+        }
     }
 
     /** Four rising bars; dim above the level. All dim with an x when there is no SIM or no service. */

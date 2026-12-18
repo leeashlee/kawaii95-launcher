@@ -2,6 +2,7 @@ package com.kawaii95.systembar;
 
 import android.content.res.Resources;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.util.TypedValue;
@@ -27,15 +28,20 @@ final class Notifs {
 
     /** The card's spacing (design: 8 px between cards, 8 px inside the window). */
     static final int GAP = 8, INSET = 8;
+    /** The scrollbar's gutter at the right of the inbox list, and the scrollbar itself (design px). */
+    static final int SB_ROOM = 24, SB = 22;
 
     static final WindowBox inbox = new WindowBox("inbox", 2);
 
     static void install(ClassLoader cl) {
+        // An expanded group paints its header in the stock card colour: keep it see-through.
+        Shade.hookAllPublic(cl, P + "statusbar.notification.stack.NotificationChildrenContainer",
+                "updateHeaderForExpansion", new OnGroupHeader());
         // Square corners: notification rows, groups and the shelf round to this radius.
         Shade.hookCtorsPublic(cl, P + "statusbar.notification.RoundableState", new OnRadius());
         Shade.hookAllPublic(cl, P + "statusbar.notification.RoundableState", "setMaxRadius", new OnRadius());
         Shade.hookAllPublic(cl, P + "statusbar.notification.row.ExpandableNotificationRow", "onFocusChanged", new OnRowFocus());
-        Shade.hookAllPublic(cl, P + "statusbar.StatusBarIconView", "onDraw", new OnShelfIcon());
+        Shade.hookAllPublic(cl, P + "statusbar.StatusBarIconView", "onDraw", new OnNotifIcon());
         for (String m : new String[]{"onFinishInflate", "setTextColor", "setText", "onConfigurationChanged"})
             Shade.hookAllPublic(cl, P + "statusbar.EmptyShadeView", m, new OnEmpty());
         inbox.icon = QsGlyphs.BY_NAME.get("mail");
@@ -50,6 +56,7 @@ final class Notifs {
         hookAll(cl, R + "row.ExpandableView", "getScreenWidth", new OnScreenWidth());
         hookAll(cl, R + "stack.StackScrollAlgorithm", "updateResources", new OnStackGaps());
         hookAll(cl, R + "stack.NotificationStackScrollLayout", "dispatchDraw", new OnStackDraw());
+        hookAll(cl, R + "stack.NotificationStackScrollLayout", "onLayout", new OnStackLayout());
         hookAll(cl, R + "row.FooterView", "updateColors", new OnFooter());
         // A group's one-line children (title + text on one line).
         hookAll(cl, R + "row.HybridNotificationView", "bind", new OnGroupHeader());
@@ -176,19 +183,50 @@ final class Notifs {
 
     /** The app's small icon: ink, in a square tinted box with an ink border (design NotifCard). */
     private static void icon(ImageView v) {
-        if (!(v.getBackground() instanceof IconBox)) v.setBackground(new IconBox());
+        IconBox box = v.getBackground() instanceof IconBox ? (IconBox) v.getBackground() : new IconBox();
+        if (v.getBackground() != box) v.setBackground(box);
         v.setColorFilter(Look.ink);
         v.setImageTintList(android.content.res.ColorStateList.valueOf(Look.ink));
+        // Apps in AppGlyphs show their Lucid icon, drawn by the box; the app's own icon is hidden.
+        String[] g = AppGlyphs.BY_PACKAGE.get(packageOf(v));
+        if (box.glyph != g) {
+            box.glyph = g;
+            box.invalidateSelf();
+        }
+        v.setImageAlpha(g == null ? 255 : 0);
+    }
+
+    /** The package that posted the notification a view belongs to, or null. */
+    static String packageOf(View v) {
+        for (android.view.ViewParent q = v.getParent(); q instanceof View; q = q.getParent()) {
+            if (!q.getClass().getName().endsWith("ExpandableNotificationRow")) continue;
+            try {
+                Object entry = q.getClass().getMethod("getEntry").invoke(q);
+                Object sbn = entry.getClass().getMethod("getSbn").invoke(entry);
+                return ((android.service.notification.StatusBarNotification) sbn).getPackageName();
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /** A 2 px ink square filled with bar1. */
     static final class IconBox extends android.graphics.drawable.Drawable {
         private final Paint paint = new Paint();
+        String[] glyph;
 
         @Override
         public void draw(Canvas c) {
             android.graphics.Rect b = getBounds();
             Pix.box(c, paint, b.left, b.top, b.width(), b.height(), Look.bar1, Look.ink, 0, true, Look.px(2), 0);
+            if (glyph == null) return;
+            int gw = glyph[0].length(), gh = glyph.length;
+            int cell = Math.max(1, Math.min(Look.px(2), (Math.min(b.width(), b.height()) - Look.px(12)) / Math.max(gw, gh)));
+            int x = b.left + (b.width() - gw * cell) / 2, y = b.top + (b.height() - gh * cell) / 2;
+            paint.setColor(Look.ink);
+            paint.setFilterBitmap(false);
+            c.drawBitmap(GlyphDrawable.mask(glyph), null, new android.graphics.Rect(x, y, x + gw * cell, y + gh * cell), paint);
         }
 
         @Override
@@ -263,7 +301,7 @@ final class Notifs {
      * or off, drawn in 2 px blocks of theme ink (as the album cover is pixelated); the dot it
      * shrinks to is a square.
      */
-    static final class OnShelfIcon extends XC_MethodHook {
+    static final class OnNotifIcon extends XC_MethodHook {
         private static final int GRID = 14;
         private static final java.util.Map<android.graphics.drawable.Drawable, android.graphics.Bitmap> masks =
                 new java.util.WeakHashMap<>();
@@ -280,23 +318,44 @@ final class Notifs {
             try {
                 android.widget.ImageView v = (android.widget.ImageView) p.thisObject;
                 android.view.ViewParent box = v.getParent();
-                if (box == null || !(box.getParent() instanceof View)
-                        || !box.getParent().getClass().getName().endsWith("NotificationShelf")) return;
-                Canvas c = (Canvas) p.args[0];
                 Class<?> k = Hook.field(v.getClass(), "mIconAppearAmount").getDeclaringClass();
+                Object sbn = Hook.field(k, "mNotification").get(v);
+                String[] glyph = sbn == null ? null : AppGlyphs.BY_PACKAGE.get(((android.service.notification.StatusBarNotification) sbn).getPackageName());
+                boolean shelf = box != null && box.getParent() instanceof View
+                        && box.getParent().getClass().getName().endsWith("NotificationShelf");
+                if (!shelf) {
+                    if (glyph == null) return;
+                    // Status bar (and lock screen) notification icon: the app's Lucid glyph in ink.
+                    Canvas c = (Canvas) p.args[0];
+                    float appear = Hook.field(k, "mIconAppearAmount").getFloat(v);
+                    if (appear > 0f) {
+                        float scale = Hook.field(k, "mIconScale").getFloat(v);
+                        int gw = glyph[0].length(), gh = glyph.length;
+                        int cell = Math.max(1, (int) (Math.min(v.getWidth(), v.getHeight()) * scale * Math.min(1f, appear)
+                                / Math.max(gw, gh)));
+                        int x = (v.getWidth() - gw * cell) / 2, y = (v.getHeight() - gh * cell) / 2;
+                        paint.setColor(Look.ink);
+                        paint.setAlpha(Math.round(255 * Math.min(1f, appear)));
+                        c.drawBitmap(GlyphDrawable.mask(glyph), null, new android.graphics.Rect(x, y, x + gw * cell, y + gh * cell), paint);
+                        paint.setAlpha(255);
+                    }
+                    p.setResult(null);
+                    return;
+                }
+                Canvas c = (Canvas) p.args[0];
                 float appear = Hook.field(k, "mIconAppearAmount").getFloat(v);
                 float scale = Hook.field(k, "mIconScale").getFloat(v);
                 float dot = Hook.field(k, "mDotAppearAmount").getFloat(v);
                 int w = v.getWidth(), h = v.getHeight();
                 paint.setColor(Look.ink);
                 android.graphics.drawable.Drawable d = v.getDrawable();
-                if (appear > 0f && d != null) {
-                    android.graphics.Bitmap m = mask(d);
+                if (appear > 0f && (d != null || glyph != null)) {
+                    android.graphics.Bitmap m = glyph != null ? GlyphDrawable.mask(glyph) : mask(d);
+                    int gw = glyph != null ? glyph[0].length() : GRID, gh = glyph != null ? glyph.length : GRID;
                     int cell = Math.max(1, Math.round(Look.px(2) * scale * appear));
-                    int side = cell * GRID;
-                    int x = (w - side) / 2, y = (h - side) / 2;
+                    int x = (w - gw * cell) / 2, y = (h - gh * cell) / 2;
                     paint.setAlpha(Math.round(255 * Math.min(1f, appear)));
-                    c.drawBitmap(m, null, new android.graphics.Rect(x, y, x + side, y + side), paint);
+                    c.drawBitmap(m, null, new android.graphics.Rect(x, y, x + gw * cell, y + gh * cell), paint);
                 }
                 if (dot > 0f) {
                     int r = Math.max(Look.px(2), Math.round(Look.px(4) * Math.min(1f, dot)));
@@ -458,8 +517,9 @@ final class Notifs {
                 Object s = p.thisObject;
                 // The window lines up with settings.exe (22 px from the edge); cards sit 2 + 8 px inside it.
                 // updateSidePadding copies mMinimumPaddings each measure (and is inlined: set the source).
-                Hook.field(s.getClass(), "mMinimumPaddings").setInt(s, Look.px(22 + 2 + INSET));
-                Hook.field(s.getClass(), "mSidePaddings").setInt(s, Look.px(22 + 2 + INSET));
+                // Half the scrollbar's gutter more each side; OnStackLayout moves the cards left by it.
+                Hook.field(s.getClass(), "mMinimumPaddings").setInt(s, Look.px(22 + 2 + INSET + SB_ROOM / 2));
+                Hook.field(s.getClass(), "mSidePaddings").setInt(s, Look.px(22 + 2 + INSET + SB_ROOM / 2));
                 Hook.field(s.getClass(), "mPaddingBetweenElements").setInt(s, Look.px(GAP));
             } catch (Throwable e) {
                 Shade.log(e);
@@ -469,13 +529,13 @@ final class Notifs {
 
     /**
      * This vendor build sizes each card from the screen width (minus the settings panel's
-     * padding), not from the list: take our window's border and inset off that width.
+     * padding), not from the list: take our window's border and inset, and the scrollbar's gutter, off that width.
      */
     static final class OnScreenWidth extends XC_MethodHook {
         @Override
         protected void afterHookedMethod(MethodHookParam p) {
             if (!Look.on || !(p.getResult() instanceof Integer)) return;
-            p.setResult((Integer) p.getResult() - 2 * Look.px(2 + INSET));
+            p.setResult((Integer) p.getResult() - 2 * Look.px(2 + INSET) - Look.px(SB_ROOM));
         }
     }
 
@@ -501,20 +561,142 @@ final class Notifs {
     private static Method actualHeight;
 
 
+    /** Cards (and the shelf) sit left in the inbox: the scrollbar takes the right of the list. */
+    static final class OnStackLayout extends XC_MethodHook {
+        @Override
+        protected void afterHookedMethod(MethodHookParam p) {
+            if (!Look.on) return;
+            ViewGroup s = (ViewGroup) p.thisObject;
+            int shift = Look.px(SB_ROOM / 2);
+            for (int i = 0; i < s.getChildCount(); i++) {
+                View c = s.getChildAt(i);
+                String n = c.getClass().getSimpleName();
+                if (n.equals("ExpandableNotificationRow") || n.equals("NotificationShelf")) c.offsetLeftAndRight(-shift);
+            }
+        }
+    }
+
+    private static final Paint sbPaint = new Paint();
+    private static final String[] UP = {"...#...", "..###..", ".#####.", "#######"};
+    private static final String[] DOWN = {"#######", ".#####.", "..###..", "...#..."};
+
+    /** The sunken list field (Explorer's list view) and its Win95 scrollbar, under the cards. */
+    private static void listField(Canvas c, ViewGroup s, int l, int t, int r, int b) {
+        int line = Look.px(2);
+        sbPaint.setAntiAlias(false);
+        Pix.box(c, sbPaint, l, t, r - l, b - t, Look.WHITE, Look.ink, Look.bevel, false, line, Look.px(2));
+        int sb = Look.px(SB), x = r - line - sb, top = t + line, bottom = b - line;
+        if (bottom - top < 3 * sb) return;
+        upR.set(x, top, x + sb, top + sb);
+        downR.set(x, bottom - sb, x + sb, bottom);
+        // Track: a checker of paper and bevel, like Win95's dithered scrollbar.
+        int cell = Look.px(2);
+        Pix.rect(c, sbPaint, Look.WHITE, x, top, sb, bottom - top);
+        sbPaint.setColor(Look.bevel);
+        for (int yy = top + sb; yy < bottom - sb; yy += cell)
+            for (int xx = x + (((yy - top) / cell) % 2) * cell; xx < x + sb; xx += 2 * cell)
+                c.drawRect(xx, yy, Math.min(xx + cell, x + sb), Math.min(yy + cell, bottom - sb), sbPaint);
+        Pix.rect(c, sbPaint, Look.ink, x - line, top, line, bottom - top);
+        // Arrow buttons.
+        arrowBox(c, x, top, sb, UP, arrowDown == 1);
+        arrowBox(c, x, bottom - sb, sb, DOWN, arrowDown == 2);
+        // Thumb: as tall as the visible part of the list, where the list is scrolled to.
+        try {
+            int range = (Integer) Hook.method(s.getClass(), "getScrollRange").invoke(s);
+            if (range <= 0) return;
+            int scroll = Hook.field(s.getClass(), "mOwnScrollY").getInt(s);
+            int track = bottom - top - 2 * sb, view = b - t;
+            int th = Math.max(sb, Math.round(track * view / (float) (view + range)));
+            int ty = top + sb + Math.round((track - th) * Math.min(1f, scroll / (float) range));
+            Pix.box(c, sbPaint, x, ty, sb, th, Look.ground, Look.ink, Look.bevel, true, line, Look.px(2));
+        } catch (Throwable e) {
+            Shade.log(e);
+        }
+    }
+
+    private static void arrowBox(Canvas c, int x, int y, int sb, String[] g, boolean down) {
+        int line = Look.px(2), cell = Look.px(2), o = down ? Look.px(1) : 0;
+        Pix.box(c, sbPaint, x, y, sb, sb, Look.ground, Look.ink, Look.bevel, !down, line, Look.px(2));
+        int gw = Pix.gridW(g) * cell, gh = g.length * cell;
+        Pix.grid(c, sbPaint, g, x + (sb - gw) / 2 + o, y + (sb - gh) / 2 + o, cell, Look.ink, Look.ink, null);
+    }
+
+    // The scrollbar's arrow buttons: a tap scrolls the list half a screen.
+    private static final Rect upR = new Rect(), downR = new Rect();
+    private static java.lang.ref.WeakReference<ViewGroup> list;
+    private static int arrowDown;
+    /** Canvas save count while the cards are clipped to the list field, or -1. */
+    private static int clipSave = -1;
+
+    /** A touch on the notification list: true when it was on a scrollbar arrow, else null. */
+    static Boolean listTouch(Object view, android.view.MotionEvent ev) {
+        ViewGroup s = list == null ? null : list.get();
+        if (s == null || s != view) return null;
+        int x = Math.round(ev.getX()), y = Math.round(ev.getY());
+        int hit = upR.contains(x, y) ? 1 : downR.contains(x, y) ? 2 : 0;
+        switch (ev.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                if (hit == 0) return null;
+                arrowDown = hit;
+                s.invalidate();
+                return true;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL: {
+                if (arrowDown == 0) return null;
+                int was = arrowDown;
+                arrowDown = 0;
+                s.invalidate();
+                if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP && hit == was) scroll(s, was == 1 ? -1 : 1);
+                return true;
+            }
+            default:
+                return arrowDown != 0 ? Boolean.TRUE : null;
+        }
+    }
+
+    private static void scroll(ViewGroup s, int dir) {
+        try {
+            int range = (Integer) Hook.method(s.getClass(), "getScrollRange").invoke(s);
+            int now = Hook.field(s.getClass(), "mOwnScrollY").getInt(s);
+            int to = Math.max(0, Math.min(range, now + dir * s.getHeight() / 2));
+            java.lang.reflect.Method m = s.getClass().getDeclaredMethod("setOwnScrollY", int.class);
+            m.setAccessible(true);
+            m.invoke(s, to);
+            s.invalidate();
+        } catch (Throwable e) {
+            Shade.log(e);
+        }
+    }
+
     /** Before the list draws its cards: the inbox window around the visible ones. */
     static final class OnStackDraw extends XC_MethodHook {
         @Override
+        protected void afterHookedMethod(MethodHookParam p) {
+            if (clipSave < 0) return;
+            ((Canvas) p.args[0]).restoreToCount(clipSave);
+            clipSave = -1;
+        }
+
+        @Override
         protected void beforeHookedMethod(MethodHookParam p) {
-            if (!Look.on || !Shade.shadeState()) return;
+            if (!Look.on) return;
+            inbox.clearHits();
+            upR.setEmpty();
+            downR.setEmpty();
+            if (!Shade.shadeState()) return;
             try {
                 ViewGroup s = (ViewGroup) p.thisObject;
+                inbox.owner = s;
+                if (list == null || list.get() != s) list = new java.lang.ref.WeakReference<>(s);
                 float top = Float.MAX_VALUE, bottom = -1;
                 int left = Integer.MAX_VALUE, right = -1, n = 0;
                 for (int i = 0; i < s.getChildCount(); i++) {
                     View c = s.getChildAt(i);
                     if (c.getVisibility() != View.VISIBLE || c.getAlpha() == 0f || c.getTranslationX() != 0f) continue;
-                    if (!c.getClass().getSimpleName().equals("ExpandableNotificationRow")) continue;
-                    if (actualHeight == null) {
+                    String kind = c.getClass().getSimpleName();
+                    boolean shelf = kind.equals("NotificationShelf");
+                    if (!shelf && !kind.equals("ExpandableNotificationRow")) continue;
+                    if (actualHeight == null || !actualHeight.getDeclaringClass().isInstance(c)) {
                         actualHeight = Hook.method(c.getClass(), "getActualHeight");
                     }
                     int h = (Integer) actualHeight.invoke(c);
@@ -524,14 +706,27 @@ final class Notifs {
                     bottom = Math.max(bottom, y + h);
                     left = Math.min(left, c.getLeft());
                     right = Math.max(right, c.getRight());
-                    n++;
+                    if (!shelf) n++; // the shelf is inside the window, but not a notification
                 }
                 if (n == 0) return;
                 int edge = Look.px(2 + INSET);
                 inbox.badge = n + " new";
+                int room = Look.px(SB_ROOM);
+                // A list longer than the screen: the window ends at the screen's bottom (scrollbar
+                // arrows in view) and the cards past it are cut at the list field.
+                int maxBottom = s.getHeight() - Look.px(10) - edge - Look.px(WindowBox.SHADOW);
+                boolean cut = bottom > maxBottom;
+                if (cut) bottom = maxBottom;
                 inbox.setBounds(left - edge, Math.round(top) - edge - Look.px(WindowBox.TITLE),
-                        right + edge + Look.px(WindowBox.SHADOW), Math.round(bottom) + edge + Look.px(WindowBox.SHADOW));
+                        right + room + edge + Look.px(WindowBox.SHADOW), Math.round(bottom) + edge + Look.px(WindowBox.SHADOW));
                 inbox.draw((Canvas) p.args[0]);
+                int in = Look.px(INSET);
+                listField((Canvas) p.args[0], s, left - in, Math.round(top) - in, right + room + in, Math.round(bottom) + in);
+                if (cut) {
+                    Canvas c = (Canvas) p.args[0];
+                    clipSave = c.save();
+                    c.clipRect(0, 0, s.getWidth(), Math.round(bottom) + in - Look.px(2));
+                }
             } catch (Throwable e) {
                 Shade.log(e);
             }

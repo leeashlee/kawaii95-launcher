@@ -73,7 +73,7 @@ final class GlyphDrawable extends Drawable {
     private static final java.util.Map<String[], Bitmap> masks = new java.util.IdentityHashMap<>();
 
     /** The grid as an alpha mask, made once per grid (grids are shared constants). */
-    private static synchronized Bitmap mask(String[] grid) {
+    static synchronized Bitmap mask(String[] grid) {
         Bitmap m = masks.get(grid);
         if (m != null) return m;
         int w = grid[0].length(), h = grid.length;
