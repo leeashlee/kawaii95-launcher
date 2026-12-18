@@ -112,16 +112,18 @@ final class Music {
     }
 
     /** Drawn by Shade.OnQsDraw under QS's children, already clipped at the shade's edge. */
-    static void draw(Canvas c, ViewGroup quick, ViewGroup full, View qs, float e, int edge) {
+    /** Returns the window's bottom (shadow included), or -1 when there is none. */
+    static int draw(Canvas c, ViewGroup quick, ViewGroup full, View qs, float e, int edge) {
         int[] a = windowAround(quick, qs), b = windowAround(full, qs);
-        if (a == null && b == null) return;
+        if (a == null && b == null) return -1;
         if (a == null) a = b;
         if (b == null) b = a;
         int top = Math.round(a[1] + (b[1] - a[1]) * e);
-        if (edge <= top + Look.px(WindowBox.TITLE)) return;
-        win.setBounds(Math.round(a[0] + (b[0] - a[0]) * e), top, Math.round(a[2] + (b[2] - a[2]) * e),
-                Math.min(qs.getHeight(), Math.round(a[3] + (b[3] - a[3]) * e)));
+        int bottom = Math.min(qs.getHeight(), Math.round(a[3] + (b[3] - a[3]) * e));
+        if (edge <= top + Look.px(WindowBox.TITLE)) return bottom;
+        win.setBounds(Math.round(a[0] + (b[0] - a[0]) * e), top, Math.round(a[2] + (b[2] - a[2]) * e), bottom);
         win.draw(c);
+        return bottom;
     }
 
     // --- hooks ---------------------------------------------------------------------------
