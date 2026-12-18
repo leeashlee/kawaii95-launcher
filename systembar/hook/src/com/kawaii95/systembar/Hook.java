@@ -90,6 +90,7 @@ public final class Hook implements IXposedHookLoadPackage {
         }
         Shade.install(cl);
         Notifs.install(cl);
+        Music.install(cl);
     }
 
     private static void hook(ClassLoader cl, String cls, String name, XC_MethodHook h, Class<?>... args) {

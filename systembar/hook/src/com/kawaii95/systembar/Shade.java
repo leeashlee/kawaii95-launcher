@@ -455,8 +455,10 @@ final class Shade {
     static int[] windowAround(ViewGroup panel, View container) {
         if (panel == null || panel.getWidth() == 0) return null;
         int first = -1, last = -1;
+        View media = Music.host(panel); // in its own window, music.exe
         for (int i = 0; i < panel.getChildCount(); i++) {
             View c = panel.getChildAt(i);
+            if (c == media) continue;
             // Not GONE, rather than VISIBLE: the footer is INVISIBLE until the shade opens.
             if (c.getVisibility() != View.GONE && c.getHeight() > 0) {
                 if (first < 0) first = c.getTop();
@@ -525,6 +527,9 @@ final class Shade {
                 int shown = (Integer) reveal.invoke(qs);
                 bottom = Math.max(Math.min(a[3], b[3]), Math.min(Math.max(bottom, shown), Math.max(a[3], b[3])));
                 bottom = Math.min(bottom, qs.getHeight());
+                // The revealed height counts the player too: stop above music.exe.
+                int music = Music.top(quick, full, qs, e);
+                if (music != Integer.MAX_VALUE) bottom = Math.min(bottom, music - Look.px(Music.BETWEEN));
                 window.top = 0;
                 window.bottom = -1;
                 window.showPages = e > 0.5f;
@@ -536,7 +541,15 @@ final class Shade {
                 if (edge <= top + Look.px(WindowBox.TITLE)) return;
                 int save = c.save();
                 c.clipRect(0, 0, qs.getWidth(), edge);
+                // Under notifications scrolled up over QS, as QS's own children are.
+                android.graphics.Path fancy = (android.graphics.Path) get(qs, "mFancyClippingPath");
+                if (fancy != null && !fancy.isEmpty()) {
+                    c.translate(0f, -qs.getTranslationY());
+                    c.clipOutPath(fancy);
+                    c.translate(0f, qs.getTranslationY());
+                }
                 window.draw(c);
+                Music.draw(c, quick, full, qs, e, edge);
                 c.restoreToCount(save);
             } catch (Throwable e) {
                 log(e);

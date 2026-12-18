@@ -31,6 +31,8 @@ final class Notifs {
     static final WindowBox inbox = new WindowBox("inbox", 2);
 
     static void install(ClassLoader cl) {
+        for (String m : new String[]{"onFinishInflate", "setTextColor", "setText", "onConfigurationChanged"})
+            Shade.hookAllPublic(cl, P + "statusbar.EmptyShadeView", m, new OnEmpty());
         inbox.icon = QsGlyphs.BY_NAME.get("mail");
         hookAll(cl, R + "row.NotificationBackgroundView", "draw", new OnCardDraw());
         hookAll(cl, R + "row.ExpandableNotificationRow", "onNotificationUpdated", new OnRowUpdated());
@@ -227,6 +229,27 @@ final class Notifs {
         @Override
         public int getOpacity() {
             return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /** "No notifications" and "Unlock to see older notifications": Pixelify, in the theme ink. */
+    static final class OnEmpty extends XC_MethodHook {
+        @Override
+        protected void afterHookedMethod(MethodHookParam p) {
+            if (!Look.on) return;
+            try {
+                for (String f : new String[]{"mEmptyText", "mEmptyFooterText"}) {
+                    TextView t = (TextView) Shade.get(p.thisObject, f);
+                    if (t == null) continue;
+                    Shade.header(t, Look.title);
+                    float size = Look.px(f.equals("mEmptyText") ? 26 : 20);
+                    if (t.getTextSize() != size) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+                    t.setAllCaps(false);
+                    t.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(Look.ink));
+                }
+            } catch (Throwable t) {
+                Shade.log(t);
+            }
         }
     }
 

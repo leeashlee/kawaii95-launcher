@@ -13,13 +13,15 @@ final class ButtonBox extends Drawable {
     boolean pressed;
     /** The accent variant (Clear all): bar2 with its darker shade. */
     boolean accent;
+    /** The primary variant (play/pause): bar1 with its darker shade. */
+    boolean primary;
 
     @Override
     public void draw(Canvas c) {
         Rect b = getBounds();
         int in = Look.px(4);
         Pix.box(c, paint, b.left + in, b.top + in, b.width() - 2 * in, b.height() - 2 * in,
-                accent ? Look.bar2 : Look.WHITE, Look.ink, accent ? Look.low : Look.bevel, !pressed, Look.px(2), Look.px(3));
+                accent ? Look.bar2 : primary ? Look.bar1 : Look.WHITE, Look.ink, accent || primary ? Look.low : Look.bevel, !pressed, Look.px(2), Look.px(3));
     }
 
     @Override
@@ -42,6 +44,9 @@ final class ButtonBox extends Drawable {
 
     @Override
     public void setColorFilter(ColorFilter cf) {}
+
+    @Override
+    public void setTintList(android.content.res.ColorStateList tint) {}
 
     @Override
     public int getOpacity() {
