@@ -29,8 +29,15 @@ final class Look {
     private static final int[] CAMP = {0xFF4A3426, 0xFFFBF5E8, 0xFFC9B596, 0xFF8EA466, 0xFFC97A5C, 0xFFC97A5C};
     private static final int[] GIRLY = {0xFF5B3A7A, 0xFFFFF3F8, 0xFFD9B8E6, 0xFFD9739E, 0xFF9A7DD8, 0xFFD9739E};
 
+    // The shade's extra colours: dots, bar1, bar2, bar3
+    private static final int[] CAMP_SHADE = {0xFFE6D9BE, 0xFFB9CC92, 0xFFF2A88E, 0xFFF2D27A};
+    private static final int[] GIRLY_SHADE = {0xFFF5D3E4, 0xFFF7A8C8, 0xFFC9B3F5, 0xFFFFD6E7};
+
     static int ink = CAMP[0], ground = CAMP[1], bevel = CAMP[2], charge = CAMP[3], low = CAMP[4], accent = CAMP[5];
+    static int dots = CAMP_SHADE[0], bar1 = CAMP_SHADE[1], bar2 = CAMP_SHADE[2], bar3 = CAMP_SHADE[3];
     static Typeface numbers = Typeface.MONOSPACE;
+    /** DotGothic16 (body text) and Pixelify Sans SemiBold (window titles), like the launcher. */
+    static Typeface body = Typeface.DEFAULT, title = Typeface.DEFAULT;
     /** True once read and not "off" (read when the status bar inflates); until then every hook stays stock. */
     static boolean on = false;
     /** Design px to screen px (the designs are 480 px wide), and the whole-number pixel-art scale. */
@@ -39,6 +46,11 @@ final class Look {
 
     private static boolean ready;
     private static Context app;
+
+    /** SystemUI's own context (its resources resolve its ids), or null before init. */
+    static Context app() {
+        return app;
+    }
     private static final ArrayList<WeakReference<View>> views = new ArrayList<>();
     private static final ArrayList<Runnable> listeners = new ArrayList<>();
 
@@ -53,6 +65,8 @@ final class Look {
         try {
             Context mod = app.createPackageContext(MODULE, Context.CONTEXT_IGNORE_SECURITY);
             numbers = Typeface.createFromAsset(mod.getAssets(), "vt323.ttf");
+            body = Typeface.createFromAsset(mod.getAssets(), "dotgothic16.ttf");
+            title = Typeface.createFromAsset(mod.getAssets(), "pixelify_sans_semibold.ttf");
         } catch (Throwable t) {
             XposedBridge.log("k95bar: no VT323 (" + t + ")");
         }
@@ -109,6 +123,8 @@ final class Look {
     private static void apply(String t) {
         int[] c = "girly".equals(t) ? GIRLY : CAMP;
         ink = c[0]; ground = c[1]; bevel = c[2]; charge = c[3]; low = c[4]; accent = c[5];
+        int[] s = "girly".equals(t) ? GIRLY_SHADE : CAMP_SHADE;
+        dots = s[0]; bar1 = s[1]; bar2 = s[2]; bar3 = s[3];
     }
 
     /** Views to redraw when the theme changes. */

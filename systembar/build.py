@@ -9,7 +9,7 @@ Out: systembar/out/Kawaii95Bar.apk (the LSPosed module) and
 
 Plain javac + d8 against android.jar and the compile-only Xposed API 82 stubs in
 subdisplay/hook/stubs, like the outer-screen hook: no Gradle, no download. Nothing here comes
-from a paid pack: the art is code (TrayView.java) and VT323 is SIL OFL, so the zip can be shared.
+from a paid pack: the art is code (TrayView.java, QsGlyphs.java from the CC0 Lucid pack) and the fonts are SIL OFL, so the zip can be shared.
 """
 import os
 import shutil
@@ -22,7 +22,8 @@ BT = os.path.join(SDK, "build-tools", "34.0.0")
 AAPT2, ZIPALIGN, APKSIGNER, D8 = (os.path.join(BT, n) for n in ("aapt2", "zipalign", "apksigner", "d8"))
 ANDROID_JAR = os.path.join(SDK, "platforms", "android-34", "android.jar")
 STUBS = os.path.join(REPO, "subdisplay", "hook", "stubs")
-FONT = os.path.join(REPO, "app", "src", "main", "res", "font", "vt323.ttf")
+FONTS = [os.path.join(REPO, "app", "src", "main", "res", "font", f)
+         for f in ("vt323.ttf", "dotgothic16.ttf", "pixelify_sans_semibold.ttf")]
 OUT = os.path.join(HERE, "out"); WORK = os.path.join(HERE, "work")
 KEY = os.path.join(HERE, "k95-systembar.jks")  # git-ignored; keep it so updates install over the old APK
 PKG = "com.kawaii95.systembar"
@@ -72,7 +73,8 @@ def build_apk():
         zf.writestr("assets/xposed_init", "com.kawaii95.systembar.Hook\n")
     # stored, not deflated: Typeface.createFromAsset reads it straight from the APK
     with zipfile.ZipFile(wd + "/unsigned.apk", "a", zipfile.ZIP_STORED) as zf:
-        zf.write(FONT, "assets/vt323.ttf")
+        for font in FONTS:
+            zf.write(font, "assets/" + os.path.basename(font))
     run([ZIPALIGN, "-f", "-p", "4", wd + "/unsigned.apk", wd + "/aligned.apk"])
     apk = os.path.join(OUT, "Kawaii95Bar.apk")
     run([APKSIGNER, "sign", "--ks", KEY, "--ks-pass", "pass:kawaii95", "--out", apk, wd + "/aligned.apk"])

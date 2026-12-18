@@ -56,7 +56,8 @@ public final class Hook implements IXposedHookLoadPackage {
         // This SystemUI isn't on lp.classLoader yet: wait for its Application and use its loader.
         try {
             XposedBridge.hookMethod(android.app.Instrumentation.class.getDeclaredMethod(
-                    "callApplicationOnCreate", android.app.Application.class), new OnApp());
+                    "callApplicationOnCreate", android.app.Application.class), new OnApp()); Prof.watch(android.app.Instrumentation.class.getDeclaredMethod(
+                    "callApplicationOnCreate", android.app.Application.class));
         } catch (Throwable t) {
             XposedBridge.log("k95bar: " + t);
         }
@@ -83,28 +84,67 @@ public final class Hook implements IXposedHookLoadPackage {
         hook(cl, P + "statusbar.phone.KeyguardStatusBarView", "onFinishInflate", new OnBar(false));
         hook(cl, P + "statusbar.phone.DarkIconDispatcherImpl", "applyDarkIntensity", new OnDark(), float.class);
         hook(cl, P + "statusbar.phone.DarkIconDispatcherImpl", "setIconsDarkArea", new OnDarkArea(), ArrayList.class);
-        hook(View.class.getClassLoader(), "android.view.View", "setVisibility", new OnVisibility(), int.class);
         hook(cl, P + "statusbar.policy.Clock", "onDarkChanged", new OnClock(), ArrayList.class, float.class, int.class);
         for (String c : new String[]{"statusbar.StatusBarIconView", "statusbar.StatusBarWifiView",
                 "statusbar.StatusBarMobileView", "statusbar.pipeline.shared.ui.view.ModernStatusBarView"}) {
             hook(cl, P + c, "isIconVisible", new OnIconVisible());
         }
+        Shade.install(cl);
+        Notifs.install(cl);
     }
 
     private static void hook(ClassLoader cl, String cls, String name, XC_MethodHook h, Class<?>... args) {
         try {
             Method m = Class.forName(cls, false, cl).getDeclaredMethod(name, args);
-            XposedBridge.hookMethod(m, h);
+            XposedBridge.hookMethod(m, h); Prof.watch(m);
         } catch (Throwable t) {
             XposedBridge.log("k95bar: can't hook " + cls + "." + name + ": " + t);
         }
     }
 
+    /** View ids by name, looked up once: getIdentifier searches by string and some callers run every frame. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> ids = new java.util.concurrent.ConcurrentHashMap<>();
+
     static int id(View v, String name) {
-        return v.getResources().getIdentifier(name, "id", TARGET);
+        Integer cached = ids.get(name);
+        if (cached != null) return cached;
+        int id = v.getResources().getIdentifier(name, "id", TARGET);
+        if (id != 0) ids.put(name, id);
+        return id;
     }
 
+    /** Looked-up fields by "class#name": the shade hooks read some on every frame. */
+    private static final java.util.concurrent.ConcurrentHashMap<Class<?>, java.util.concurrent.ConcurrentHashMap<String, Field>> fields = new java.util.concurrent.ConcurrentHashMap<>();
+
     static Field field(Class<?> c, String name) throws NoSuchFieldException {
+        java.util.concurrent.ConcurrentHashMap<String, Field> byName = fields.get(c);
+        if (byName == null) {
+            byName = new java.util.concurrent.ConcurrentHashMap<>();
+            fields.put(c, byName);
+        }
+        Field f = byName.get(name);
+        if (f == null) {
+            f = findField(c, name);
+            byName.put(name, f);
+        }
+        return f;
+    }
+
+    /** A no-argument method by name, searched up the class chain, made accessible. */
+    static Method method(Class<?> c, String name) throws NoSuchMethodException {
+        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+            try {
+                Method m = k.getDeclaredMethod(name);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException e) {
+                // keep looking
+            }
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    private static Field findField(Class<?> c, String name) throws NoSuchFieldException {
         for (Class<?> k = c; k != null; k = k.getSuperclass()) {
             try {
                 Field f = k.getDeclaredField(name);
@@ -137,11 +177,21 @@ public final class Hook implements IXposedHookLoadPackage {
         row.setPaddingRelative(Look.px(8), row.getPaddingTop(), row.getPaddingEnd(), row.getPaddingBottom());
         Look.track(row);
         View battery = row.findViewById(id(root, "battery"));
-        // Hidden, and kept hidden (OnVisibility): BatteryMeterViewController shows it again when
-        // the icon settings change. It must stay in the tree: Dagger looks it up by id later.
+        // Hidden for good: zero size and invisible, so it stays hidden when
+        // BatteryMeterViewController shows it again after the icon settings change.
+        // (Not hooking View.setVisibility: that ran on every view in SystemUI.)
+        // It must stay in the tree: Dagger looks it up by id later.
         if (battery != null) {
             batteries.add(battery);
             battery.setVisibility(View.GONE);
+            ViewGroup.LayoutParams lp = battery.getLayoutParams();
+            if (lp != null) {
+                lp.width = 0;
+                lp.height = 0;
+                battery.setLayoutParams(lp);
+            }
+            battery.setAlpha(0f);
+            battery.setScaleX(0f);
         }
         View icons = row.findViewById(id(root, "statusIcons"));
         if (icons instanceof ViewGroup) {
@@ -158,6 +208,52 @@ public final class Hook implements IXposedHookLoadPackage {
         if (icons != null) trays.put(icons, tray);
         row.addView(tray, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Shade header batteries that hold one of our trays: their own icon and percentage stay hidden. */
+    static final Set<Object> headerBatteries = Collections.newSetFromMap(new WeakHashMap<Object, Boolean>());
+
+    /**
+     * The opened shade's header: icons and battery are separate children of a MotionLayout,
+     * so the tray goes inside the battery view (no new constraints needed) and the
+     * battery's own picture and percentage are hidden.
+     */
+    static void headerTray(ViewGroup icons, ViewGroup battery) {
+        if (headerBatteries.contains(battery)) return;
+        headerBatteries.add(battery);
+        if (icons != null) {
+            containers.add(icons);
+            try {
+                field(icons.getClass(), "mIconSpacing").setInt(icons, Look.px(9));
+            } catch (Throwable t) {
+                XposedBridge.log("k95bar: header icon spacing " + t);
+            }
+        }
+        TrayView tray = new TrayView(battery.getContext());
+        if (icons != null) trays.put(icons, tray);
+        battery.setBackground(new TrayBox());
+        Look.track(battery);
+        battery.setPaddingRelative(Look.px(8), 0, 0, 0);
+        battery.addView(tray, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        hideBatteryChildren(battery);
+        if (icons != null) icons.requestLayout();
+    }
+
+    static void hideBatteryChildren(ViewGroup battery) {
+        for (int i = 0; i < battery.getChildCount(); i++) {
+            View c = battery.getChildAt(i);
+            if (!(c instanceof TrayView) && c.getVisibility() != View.GONE) c.setVisibility(View.GONE);
+        }
+    }
+
+    /** BatteryMeterView adds its percentage back now and then: hide it again after. */
+    static final class OnBatteryMeasure extends XC_MethodHook {
+        @Override
+        protected void afterHookedMethod(MethodHookParam p) {
+            if (!Look.on || !headerBatteries.contains(p.thisObject)) return;
+            hideBatteryChildren((ViewGroup) p.thisObject);
+        }
     }
 
     // Named classes, not anonymous ones: d8 crashes on anonymous subclasses of a classpath-only class.
@@ -251,17 +347,12 @@ public final class Hook implements IXposedHookLoadPackage {
 
 
 
-    static final class OnVisibility extends XC_MethodHook {
-        @Override
-        protected void beforeHookedMethod(MethodHookParam p) {
-            if (Look.on && batteries.contains(p.thisObject)) p.args[0] = View.GONE;
-        }
-    }
-
     /**
      * Slots the tray draws are hidden from SystemUI's row. For the Glyphs ones SystemUI still
      * decides when they show: we pass its answer to the tray, which draws our pixel version.
      */
+    private static Method slotGetter;
+
     static final class OnIconVisible extends XC_MethodHook {
         @Override
         protected void afterHookedMethod(MethodHookParam p) {
@@ -270,7 +361,12 @@ public final class Hook implements IXposedHookLoadPackage {
                 View v = (View) p.thisObject;
                 Object box = v.getParent();
                 if (!containers.contains(box)) return;
-                String slot = (String) v.getClass().getMethod("getSlot").invoke(v);
+                Method gs = slotGetter;
+                if (gs == null || gs.getDeclaringClass() != v.getClass()) {
+                    gs = v.getClass().getMethod("getSlot");
+                    slotGetter = gs;
+                }
+                String slot = (String) gs.invoke(v);
                 if (Glyphs.BY_SLOT.containsKey(slot)) {
                     TrayView t = trays.get(box);
                     if (t != null) t.slot(slot, Boolean.TRUE.equals(p.getResult()));
