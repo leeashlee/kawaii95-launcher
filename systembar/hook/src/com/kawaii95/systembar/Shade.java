@@ -431,7 +431,9 @@ final class Shade {
         int extraTop = Look.px(WindowBox.TITLE + PAD), side = Look.px(PAD);
         // The full panel leaves room for the big header; the taskbar header is slim in both
         // views, so settings.exe sits at the same height as in the quick view.
-        if (!panel.getClass().getName().endsWith("QuickQSPanel")) extraTop -= Look.px(BIG_HEADER_ROOM);
+        // There, clock.exe sits above it: it starts that much (and a gap) lower.
+        if (!panel.getClass().getName().endsWith("QuickQSPanel"))
+            extraTop += ClockWindow.height() + Look.px(Music.BETWEEN - WindowBox.SHADOW) - Look.px(BIG_HEADER_ROOM);
         Integer done = paddedTop.get(panel);
         int top = panel.getPaddingTop();
         if (done == null || done != top) {
@@ -519,6 +521,7 @@ final class Shade {
                 ViewGroup qs = (ViewGroup) p.thisObject;
                 window.clearHits();
                 Music.win.clearHits();
+                ClockWindow.win.clearHits();
                 window.owner = qs;
                 Music.win.owner = qs;
                 if (window.onSize == null) window.onSize = () ->
@@ -582,6 +585,9 @@ final class Shade {
                     c.clipOutPath(fancy);
                     c.translate(0f, qs.getTranslationY());
                 }
+                // clock.exe above settings.exe in the opened view: drawn first, where the quick
+                // view's settings.exe is, so settings.exe slides down off it as settings open.
+                if (e > 0f) ClockWindow.draw(c, qs, window.getBounds().left, a[1], window.getBounds().right);
                 window.draw(c);
                 Music.draw(c, quick, full, qs, e, edge);
                 c.restoreToCount(save);
