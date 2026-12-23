@@ -1,5 +1,6 @@
 package app.kawaii95.launcher
 
+import app.kawaii95.launcher.util.Keypad
 import app.kawaii95.launcher.util.GEAR
 import androidx.core.content.ContextCompat
 import androidx.core.app.ActivityCompat
@@ -184,7 +185,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     /** Focused taskbar button ([TB_START], [TB_BACK], [TB_NEXT]), or -1 while the page has the focus. */
     var taskbarFocus by mutableIntStateOf(-1)
         private set
-    val pageFocused get() = taskbarFocus < 0
+    /** The page shows its focused item (never on touch-only phones). */
+    val pageFocused get() = taskbarFocus < 0 && Keypad.present
     var startFocus by mutableIntStateOf(0)
         private set
 
@@ -689,7 +691,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         }
         if (entry == null) {
             showDialSlot(slot)
-            toast("Slot %02d is empty · OK adds a contact".format(slot))
+            toast("Slot %02d is empty · %s adds a contact".format(slot, Keypad.hint("OK", "tap")))
             return
         }
         toast("Calling ${entry.name}…")

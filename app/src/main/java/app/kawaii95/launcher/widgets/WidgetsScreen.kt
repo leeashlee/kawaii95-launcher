@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.widgets
 
+import app.kawaii95.launcher.util.Keypad
 import app.kawaii95.launcher.util.GEAR
 import app.kawaii95.launcher.util.ScreenScale
 import androidx.compose.foundation.clickable
@@ -200,7 +201,7 @@ private fun StepsWindow(state: LauncherState, focused: Boolean, compact: Boolean
             ) {
             when {
                 !s.hasSensor -> Note("no step\ncounter")
-                !s.permitted -> Note("OK to start\ncounting")
+                !s.permitted -> Note(Keypad.hint("OK", "Tap") + " to start\ncounting")
                 else -> {
                     val n = s.steps ?: 0
                     BasicText("$n", style = k95Text(K95Fonts.numbers, if (compact) 48 else 60, t.ink))
@@ -306,7 +307,7 @@ private fun NotesWindow(state: LauncherState, focused: Boolean, modifier: Modifi
                 when {
                     !n.hasFolder -> {
                         BasicText("no notes folder yet", style = k95Text(K95Fonts.title, 24, t.ink))
-                        BasicText("OK to pick your Obsidian vault", style = body)
+                        BasicText(Keypad.hint("OK", "Tap") + " to pick your Obsidian vault", style = body)
                     }
                     note == null -> BasicText(if (n.loading) "reading…" else "no notes found", style = body)
                     else -> {
@@ -323,7 +324,7 @@ private fun NotesWindow(state: LauncherState, focused: Boolean, modifier: Modifi
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        BasicText("OK to open", style = body.copy(color = t.ink.copy(alpha = 0.6f)))
+                        BasicText(Keypad.hint("OK", "Tap") + " to open", style = body.copy(color = t.ink.copy(alpha = 0.6f)))
                     }
                 }
             }

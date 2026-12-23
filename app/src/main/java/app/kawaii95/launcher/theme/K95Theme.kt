@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.theme
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -121,6 +122,10 @@ object K95Size {
     const val TITLE_BAR_HEIGHT = 44
     const val TILE_GAP = 10
     const val TILE_ICON = 48
+    /** Programs on long screens (ScreenScale.tall): exactly 2×, so pixel art stays sharp. */
+    const val TILE_ICON_TALL = 96
+    /** Dial's letter boxes there: drawn, not pixel art, and clear of the slot number. */
+    const val AVATAR_TALL = 72
     const val TASKBAR_HEIGHT = 60
     const val PET_BOX = 104
     const val PET_SPRITE = 96
@@ -137,6 +142,9 @@ object K95Size {
         const val SPOT_HEIGHT = 96
     }
 }
+
+/** The icon size (design px) inside the current [app.kawaii95.launcher.components.Tile]. */
+val LocalTileIcon = compositionLocalOf { K95Size.TILE_ICON }
 
 val LocalK95 = staticCompositionLocalOf { K95Themes.Camp }
 

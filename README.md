@@ -61,8 +61,8 @@ never downloads or installs anything). Photos and notes are read only from what 
 
 ## Other phones
 
-The layout scales to the screen, and short screens get a compact Home. Only the AT-M140 has been
-tested on a real phone; the rest were checked on an emulator.
+The layout scales to the screen, and short screens get a compact Home. The AT-M140 and
+the Servo S16 Mini have been tested on real phones; the rest were checked on an emulator.
 
 | Phones (examples) | Android | Screen | Status |
 |---|---|---|---|
@@ -71,7 +71,13 @@ tested on a real phone; the rest were checked on an emulator.
 | CAT S22 | 11 | 480 × 640 | should work (compact) |
 | Samsung Galaxy Folder 2, LG X100S | 6–7.1 | 480 × 800 | should work |
 | Sharp Aquos 501SH / 601SH / SH-01J, Kyocera KYF35/39, Samsung Galaxy Folder 1 | 5.1 | 540 × 960, 480 × 854 | should work |
+| Servo S16 Mini (touch only, LineageOS 21 GSI) | 14 | 540 × 1168 | tested; set Top space |
 | LG Wine Smart, LG Ice Cream Smart | 4.4 | | **not supported** |
+
+If a camera hole covers the top, raise `Start › Settings… › Top space` until everything is clear of
+it (*auto* uses what Android reports; some custom ROMs don't know about the hole). From 56 up,
+the status bar wraps around a camera pill in the middle. Phones without a
+keypad get touch hints.
 
 On Android 5 there's no flashlight or Do Not Disturb icon.
 

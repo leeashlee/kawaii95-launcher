@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.lock
 
+import app.kawaii95.launcher.util.Keypad
 import android.annotation.SuppressLint
 import app.kawaii95.launcher.util.ScreenScale
 import app.kawaii95.launcher.util.atLeastM
@@ -115,6 +116,7 @@ class LockActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         ScreenScale.init(this)
+        Keypad.init(this)
         super.onCreate(savedInstanceState)
         alive = true
         if (android.os.Build.VERSION.SDK_INT >= 27) {
@@ -143,7 +145,7 @@ class LockActivity : ComponentActivity() {
 
         setContent {
             K95Theme(theme) {
-                LockScreen(this, settings.pet, wallpaper)
+                LockScreen(this, settings.pet, wallpaper, settings.topSpace)
             }
         }
     }

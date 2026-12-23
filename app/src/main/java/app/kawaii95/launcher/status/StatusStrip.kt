@@ -5,6 +5,10 @@ import app.kawaii95.launcher.util.ScreenScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import app.kawaii95.launcher.util.dpx
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +52,10 @@ private const val ICON_SCALE = 2 // icon grids are drawn at 2 screen px per pixe
 fun StatusStrip(label: String, showTime: Boolean, modifier: Modifier = Modifier) {
     val t = LocalK95.current
     val s by rememberPhoneStatus()
+    if (ScreenScale.pillBar > 0) {
+        PillStrip(label, showTime, s, modifier)
+        return
+    }
     Row(
         modifier
             .fillMaxWidth()
@@ -57,17 +65,7 @@ fun StatusStrip(label: String, showTime: Boolean, modifier: Modifier = Modifier)
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        // Digits in the label switch to VT323 (SPEC: numbers always use VT323).
-        val digitSize = 30.pxSp
-        val styled = remember(label, digitSize) {
-            buildAnnotatedString {
-                label.forEach { c ->
-                    if (c.isDigit()) withStyle(SpanStyle(fontFamily = K95Fonts.numbers, fontSize = digitSize)) { append(c) }
-                    else append(c)
-                }
-            }
-        }
-        BasicText(styled, style = k95Text(K95Fonts.title, 22, t.ink), maxLines = 1)
+        StripLabel(label, 22, 30)
         // Sunken tray
         Row(
             Modifier
@@ -77,23 +75,113 @@ fun StatusStrip(label: String, showTime: Boolean, modifier: Modifier = Modifier)
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.px),
         ) {
-            if (s.alarmSet) PixelGrid(ALARM, t.ink, t.ink, ICON_SCALE)
-            if (s.dnd) PixelGrid(DND, t.ink, t.ink, ICON_SCALE)
-            when {
-                s.airplane -> PixelGrid(PLANE, t.ink, t.ink, ICON_SCALE)
-                else -> CellBars(s.cellLevel, s.simPresent && s.inService)
-            }
-            s.wifiLevel?.let { lvl -> PixelGrid(WIFI, t.ink, t.bevel, ICON_SCALE) { d -> d <= lvl } }
+            ModeIcons(s)
+            SignalIcons(s)
             Battery(s.batteryPct, s.charging)
             BasicText("${s.batteryPct}%", style = k95Text(K95Fonts.numbers, 26, t.ink))
+            if (showTime) StripTime(s)
+        }
+    }
+}
+
+/**
+ * The strip on a phone with a camera pill: as tall as Settings › Top space asks, with one line level
+ * with the pill: time and page name | signal, Wi-Fi, battery. There's no width left for alarm and do
+ * not disturb, so those sit under the right half while they are on. It takes the plain strip's room
+ * in the layout and grows upwards into the space SafeArea keeps free.
+ */
+@Composable
+private fun PillStrip(label: String, showTime: Boolean, s: PhoneStatus, modifier: Modifier) {
+    val t = LocalK95.current
+    val room = STATUS_STRIP_HEIGHT.px
+    Box(
+        Modifier
+            .layout { measurable, constraints ->
+                val bar = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                val height = room.roundToPx()
+                layout(bar.width, height) { bar.place(0, height - bar.height) }
+            }
+            .then(modifier)
+            .fillMaxWidth()
+            .height(ScreenScale.pillBar.px)
+            .drawBehind {
+                val line = 2.dpx
+                drawRect(t.ground)
+                drawRect(t.bevel, Offset(0f, size.height - 2 * line), Size(size.width, line))
+                drawRect(t.ink, Offset(0f, size.height - line), Size(size.width, line))
+            }
+            .padding(start = 14.px, end = 9.px),
+    ) {
+        // The pill sits a little below the middle of the bar.
+        PillLine(Modifier.align(Alignment.CenterStart).padding(top = 10.px), gap = 6) {
             if (showTime) {
-                val context = LocalContext.current
-                val is24 = DateFormat.is24HourFormat(context)
-                val fmt = remember(is24) { SimpleDateFormat(if (is24) "H:mm" else "h:mm", Locale.US) }
-                BasicText(fmt.format(Date(s.now)), style = k95Text(K95Fonts.numbers, 28, t.ink))
+                StripTime(s, 24)
+                StripLabel(label.substringAfter(' '), 14, 19) // without its icon, to fit
+            } else StripLabel(label, 17, 24)
+        }
+        // The same sunken tray as the plain strip, with less room inside.
+        PillLine(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = 10.px)
+                .height(26.px)
+                .win95Box(t.ground, t.bevel, t.bevel, raised = false, border = 1, bevel = 2)
+                .padding(horizontal = 5.px),
+            gap = 4,
+        ) {
+            SignalIcons(s)
+            Battery(s.batteryPct, s.charging)
+            BasicText("${s.batteryPct}%", style = k95Text(K95Fonts.numbers, 24, t.ink), maxLines = 1, softWrap = false)
+        }
+        PillLine(Modifier.align(Alignment.BottomEnd).padding(end = 6.px, bottom = 6.px), gap = 6) { ModeIcons(s) }
+    }
+}
+
+@Composable
+private fun PillLine(modifier: Modifier, gap: Int, content: @Composable () -> Unit) = Row(
+    modifier,
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(gap.px),
+) { content() }
+
+@Composable
+private fun StripLabel(label: String, size: Int, digits: Int) {
+    // Digits in the label switch to VT323 (SPEC: numbers always use VT323).
+    val digitSize = digits.pxSp
+    val styled = remember(label, digitSize) {
+        buildAnnotatedString {
+            label.forEach { c ->
+                if (c.isDigit()) withStyle(SpanStyle(fontFamily = K95Fonts.numbers, fontSize = digitSize)) { append(c) }
+                else append(c)
             }
         }
     }
+    BasicText(styled, style = k95Text(K95Fonts.title, size, LocalK95.current.ink), maxLines = 1, softWrap = false)
+}
+
+@Composable
+private fun StripTime(s: PhoneStatus, size: Int = 28) {
+    val is24 = DateFormat.is24HourFormat(LocalContext.current)
+    val fmt = remember(is24) { SimpleDateFormat(if (is24) "H:mm" else "h:mm", Locale.US) }
+    BasicText(fmt.format(Date(s.now)), style = k95Text(K95Fonts.numbers, size, LocalK95.current.ink))
+}
+
+/** Alarm and do not disturb, while they are on. */
+@Composable
+private fun ModeIcons(s: PhoneStatus) {
+    val t = LocalK95.current
+    if (s.alarmSet) PixelGrid(ALARM, t.ink, t.ink, ICON_SCALE)
+    if (s.dnd) PixelGrid(DND, t.ink, t.ink, ICON_SCALE)
+}
+
+@Composable
+private fun SignalIcons(s: PhoneStatus) {
+    val t = LocalK95.current
+    when {
+        s.airplane -> PixelGrid(PLANE, t.ink, t.ink, ICON_SCALE)
+        else -> CellBars(s.cellLevel, s.simPresent && s.inService)
+    }
+    s.wifiLevel?.let { lvl -> PixelGrid(WIFI, t.ink, t.bevel, ICON_SCALE) { d -> d <= lvl } }
 }
 
 // ---- pixel icons -------------------------------------------------------------------------

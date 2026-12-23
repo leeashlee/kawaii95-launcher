@@ -1,5 +1,7 @@
 package app.kawaii95.launcher.lock
 
+import app.kawaii95.launcher.components.SafeArea
+import app.kawaii95.launcher.util.Keypad
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,11 +50,11 @@ import app.kawaii95.launcher.util.px
 
 /** Layout from design/reference/Lock.dc.html. */
 @Composable
-fun LockScreen(lock: LockActivity, pet: String, wallpaper: String?) {
+fun LockScreen(lock: LockActivity, pet: String, wallpaper: String?, topSpace: Int) {
     Box(Modifier.fillMaxSize()) {
         Background(wallpaper, Modifier.fillMaxSize().cached())
-        // Stop above an on-screen navigation bar (0 on phones without one); the wallpaper runs behind it.
-        Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        // Clear of a camera hole and an on-screen navigation bar; the wallpaper runs behind them.
+        SafeArea(topSpace) { Column(Modifier.fillMaxSize()) {
             StatusStrip(label = "♥ kawaii95", showTime = false)
             Column(
                 Modifier
@@ -68,7 +69,7 @@ fun LockScreen(lock: LockActivity, pet: String, wallpaper: String?) {
                 WelcomeWindow(lock)
                 BottomRow(lock)
             }
-        }
+        } }
     }
 }
 
@@ -160,10 +161,10 @@ private fun WelcomeWindow(lock: LockActivity) {
             PixelGrid(KEY, t.ink, t.ink, scale = 4)
             Column(verticalArrangement = Arrangement.spacedBy(10.px)) {
                 BasicText(
-                    if (lock.secure) "Press OK to log on.\nYour PIN is asked next." else "Press OK to log on.",
+                    Keypad.hint("Press OK", "Tap unlock") + " to log on." + if (lock.secure) "\nYour PIN is asked next." else "",
                     style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink, lineHeightPx = 28),
                 )
-                BevelButton("OK · unlock", focused = lock.focus == Focus.Unlock, onClick = { lock.activate(Focus.Unlock) })
+                BevelButton(Keypad.hint("OK · unlock", "unlock"), focused = Keypad.present && lock.focus == Focus.Unlock, onClick = { lock.activate(Focus.Unlock) })
             }
         }
     }
@@ -177,8 +178,9 @@ private fun BottomRow(lock: LockActivity) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
-        Square("Flash", ControlIcons.Flash, lock.focus == Focus.Flash, lit = lock.torchOn) { lock.activate(Focus.Flash) }
-        BasicText(
+        Square("Flash", ControlIcons.Flash, Keypad.present && lock.focus == Focus.Flash, lit = lock.torchOn) { lock.activate(Focus.Flash) }
+        // Touch-only: the two buttons say it all.
+        if (Keypad.present) BasicText(
             "hold # · flash\ncamera key · camera",
             style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink, lineHeightPx = 28).copy(textAlign = TextAlign.Center),
             // A paper plate, so the hint stays readable on any wallpaper.
@@ -187,7 +189,7 @@ private fun BottomRow(lock: LockActivity) {
                 .win95Box(t.ground, t.bevel, t.bevel, raised = false, border = 1, bevel = 2)
                 .padding(horizontal = 10.px, vertical = 6.px),
         )
-        Square("Camera", CAMERA, lock.focus == Focus.Camera, lit = false) { lock.activate(Focus.Camera) }
+        Square("Camera", CAMERA, Keypad.present && lock.focus == Focus.Camera, lit = false) { lock.activate(Focus.Camera) }
     }
 }
 

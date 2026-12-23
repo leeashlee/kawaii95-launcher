@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.components
 
+import app.kawaii95.launcher.theme.LocalTileIcon
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -21,12 +22,13 @@ fun LetterIcon(label: String, seed: String) {
     val fills = listOf(t.bar1, t.bar2, t.selected)
     val fill = fills[Math.floorMod(seed.hashCode(), fills.size)]
     val letter = label.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
+    val size = LocalTileIcon.current
     Box(
         Modifier
-            .size(K95Size.TILE_ICON.px)
+            .size(size.px)
             .win95Box(fill, t.ink, t.bevel, bevel = 2),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(letter, style = k95Text(K95Fonts.numbers, 44, t.ink, lineHeightPx = 40))
+        BasicText(letter, style = k95Text(K95Fonts.numbers, 44 * size / K95Size.TILE_ICON, t.ink, lineHeightPx = 40 * size / K95Size.TILE_ICON))
     }
 }

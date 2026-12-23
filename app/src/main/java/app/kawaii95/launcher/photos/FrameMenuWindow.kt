@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.photos
 
+import app.kawaii95.launcher.util.Keypad
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -61,11 +62,11 @@ fun BoxScope.FrameMenuWindow(menu: FrameMenu) {
                     FrameMenu.Row.entries.forEachIndexed { i, r ->
                         MenuRow("${i + 1}  ${menu.label(r)}", focused = menu.row == i, onClick = { menu.activate(r) })
                     }
-                    Hint("Back closes")
+                    Hint(Keypad.hint("Back closes", "Tap outside to close"))
                 }
                 FrameMenu.Mode.Pick -> {
                     PhotoGrid(menu.photos, menu.pickFocus, onPick = menu::pick)
-                    Hint("OK shows it in this frame · Back")
+                    Hint(Keypad.hint("OK shows it in this frame · Back", "Tap to show it in this frame"))
                 }
                 FrameMenu.Mode.Move -> {
                     if (menu.targets.isEmpty()) {
@@ -74,7 +75,7 @@ fun BoxScope.FrameMenuWindow(menu: FrameMenu) {
                     menu.targets.forEachIndexed { i, s ->
                         MenuRow("${i + 1}  ${menu.targetLabel(s)}", focused = menu.moveFocus == i, onClick = { menu.moveTo(s) })
                     }
-                    Hint("Back")
+                    Hint(Keypad.hint("Back", "Tap outside to go back"))
                 }
             }
         }
