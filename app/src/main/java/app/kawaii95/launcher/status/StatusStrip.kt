@@ -110,7 +110,7 @@ private fun PillStrip(label: String, showTime: Boolean, s: PhoneStatus, modifier
                 drawRect(t.bevel, Offset(0f, size.height - 2 * line), Size(size.width, line))
                 drawRect(t.ink, Offset(0f, size.height - line), Size(size.width, line))
             }
-            .padding(horizontal = 14.px),
+            .padding(start = 14.px, end = 9.px),
     ) {
         // The pill sits a little below the middle of the bar.
         PillLine(Modifier.align(Alignment.CenterStart).padding(top = 10.px), gap = 6) {
@@ -119,12 +119,21 @@ private fun PillStrip(label: String, showTime: Boolean, s: PhoneStatus, modifier
                 StripLabel(label.substringAfter(' '), 14, 19) // without its icon, to fit
             } else StripLabel(label, 17, 24)
         }
-        PillLine(Modifier.align(Alignment.CenterEnd).padding(top = 10.px), gap = 4) {
+        // The same sunken tray as the plain strip, with less room inside.
+        PillLine(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = 10.px)
+                .height(26.px)
+                .win95Box(t.ground, t.bevel, t.bevel, raised = false, border = 1, bevel = 2)
+                .padding(horizontal = 5.px),
+            gap = 4,
+        ) {
             SignalIcons(s)
             Battery(s.batteryPct, s.charging)
             BasicText("${s.batteryPct}%", style = k95Text(K95Fonts.numbers, 24, t.ink), maxLines = 1, softWrap = false)
         }
-        PillLine(Modifier.align(Alignment.BottomEnd).padding(bottom = 7.px), gap = 6) { ModeIcons(s) }
+        PillLine(Modifier.align(Alignment.BottomEnd).padding(end = 6.px, bottom = 6.px), gap = 6) { ModeIcons(s) }
     }
 }
 
