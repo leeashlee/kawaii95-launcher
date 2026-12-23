@@ -1,5 +1,6 @@
 package app.kawaii95.launcher.programs
 
+import app.kawaii95.launcher.util.Keypad
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -116,7 +117,7 @@ private fun MenuPane(editor: AppEditor) {
                 )
             }
         }
-        BasicText("Back closes", style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink))
+        BasicText(Keypad.hint("Back closes", "Tap outside to close"), style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink))
     }
 }
 

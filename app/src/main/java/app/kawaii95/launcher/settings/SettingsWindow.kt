@@ -1,5 +1,9 @@
 package app.kawaii95.launcher.settings
 
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.platform.LocalDensity
+import app.kawaii95.launcher.util.ScreenScale
+import app.kawaii95.launcher.util.Keypad
 import app.kawaii95.launcher.util.GEAR
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -102,7 +106,7 @@ fun BoxScope.SettingsWindow(panel: SettingsPanel) {
                 SettingsPanel.Mode.Photos -> PhotosPane(panel)
                 SettingsPanel.Mode.RemoveFav -> {
                     PhotoGrid(panel.removable, panel.favFocus, onPick = panel::removeFav)
-                    Hint("OK removes it: favourites lose the launcher's copy, folder photos and theme pictures are hidden · Back")
+                    Hint(Keypad.hint("OK", "Tapping") + " removes it: favourites lose the launcher's copy, folder photos and theme pictures are hidden" + Keypad.hint(" · Back", ""))
                 }
                 SettingsPanel.Mode.Permissions -> PermissionsPane(panel)
                 SettingsPanel.Mode.Pages -> PagesPane(panel)
@@ -131,6 +135,16 @@ private fun Value(text: String) {
     )
 }
 
+@Composable
+private fun Arrow(label: String, onClick: () -> Unit) {
+    val t = LocalK95.current
+    BasicText(
+        label,
+        style = k95Text(K95Fonts.title, 24, t.ink),
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 12.px),
+    )
+}
+
 /** Keeps [focus] on screen in a list moved by the D-pad. */
 @Composable
 private fun FollowFocus(list: LazyListState, focus: Int) {
@@ -149,17 +163,31 @@ private fun FollowFocus(list: LazyListState, focus: Int) {
 private fun ColumnScope.MenuPane(panel: SettingsPanel) {
     val list = rememberLazyListState()
     FollowFocus(list, panel.row)
+    // Top space moves this window: scroll along, so the row being tapped stays under the finger.
+    val top = ScreenScale.topSpace.px
+    val topPx = with(LocalDensity.current) { top.toPx() }
+    val lastTop = remember { floatArrayOf(topPx) }
+    LaunchedEffect(topPx) {
+        val moved = topPx - lastTop[0]
+        lastTop[0] = topPx
+        if (moved != 0f) list.scrollBy(moved)
+    }
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
         itemsIndexed(SettingsPanel.Row.entries) { i, r ->
             val num = if (i < 9) "${i + 1}" else " "
             MenuRow("$num  ${panel.label(r)}", focused = panel.row == i, onClick = { panel.activate(r) }) {
                 val v = panel.value(r)
+                // Without a D-pad, tappable ◀ ▶ around the number.
+                val arrows = !Keypad.present && panel.adjustable(r)
+                if (arrows) Arrow("◀") { panel.adjust(r, -1) }
                 if (v.isNotEmpty()) Value(v)
+                if (arrows) Arrow("▶") { panel.adjust(r, +1) }
             }
         }
     }
     Hint(
-        if (SettingsPanel.Row.entries[panel.row] == SettingsPanel.Row.StepGoal) "◀ ▶ change · Back closes"
+        if (!Keypad.present) "Tap to change · tap outside to close"
+        else if (panel.adjustable(SettingsPanel.Row.entries[panel.row])) "◀ ▶ change · Back closes"
         else "OK changes · Back closes",
     )
 }
@@ -206,7 +234,7 @@ private fun ColumnScope.WallsPane(panel: SettingsPanel) {
         SettingsPanel.MY_WALL -> "My picture…"
         else -> panel.wallName(panel.walls[panel.wallFocus - 2])
     }
-    Hint("${t.name}: $name · OK picks · Back")
+    Hint("${t.name}: $name · " + Keypad.hint("OK picks · Back", "tap to pick"))
 }
 
 @Composable
@@ -235,7 +263,7 @@ private fun ColumnScope.PetsPane(panel: SettingsPanel) {
             }
         }
     }
-    Hint("${panel.pets.getOrNull(panel.petFocus).orEmpty()} · OK picks · Back")
+    Hint("${panel.pets.getOrNull(panel.petFocus).orEmpty()} · " + Keypad.hint("OK picks · Back", "tap to pick"))
 }
 
 @Composable
@@ -247,7 +275,7 @@ private fun ColumnScope.TilesPane(panel: SettingsPanel) {
             }
         }
     }
-    Hint("OK picks an app · Back")
+    Hint(Keypad.hint("OK picks an app · Back", "Tap to pick an app"))
 }
 
 @Composable
@@ -278,7 +306,7 @@ private fun ColumnScope.TileAppsPane(panel: SettingsPanel, role: Boolean = false
             }
         }
     }
-    Hint("◀ ▶ jump · OK picks · Back")
+    Hint(Keypad.hint("◀ ▶ jump · OK picks · Back", "Tap to pick"))
 }
 
 @Composable
@@ -294,7 +322,7 @@ private fun ColumnScope.WeatherPane(panel: SettingsPanel) {
             Hint("My location: Android's rough position (needs the location permission), checked only when the weather refreshes, at most every 30 minutes. It's rounded to about 1 km before it leaves the phone.")
         }
     }
-    Hint("OK picks · Back")
+    Hint(Keypad.hint("OK picks · Back", "Tap to pick"))
 }
 
 @Composable
@@ -348,10 +376,10 @@ private fun ColumnScope.PhotosPane(panel: SettingsPanel) {
             Hint("Favourites: picked with Android's photo picker; the launcher keeps a small copy of just those.")
             Hint("Folder: its photos follow your favourites, newest first. Pick it again to clear it.")
             Hint("Theme pictures: the theme's own art, after your photos (always shown while you have none).")
-            Hint("On a frame, # hides its photo or moves the frame to another page.")
+            Hint(Keypad.hint("On a frame, #", "Holding a frame") + " hides its photo or moves the frame to another page.")
         }
     }
-    Hint("OK · Back")
+    Hint(Keypad.hint("OK · Back", "Tap outside to go back"))
 }
 
 /** A Win95 checkbox: a sunken white square, ticked when [checked]. */
@@ -388,13 +416,13 @@ private fun ColumnScope.PagesPane(panel: SettingsPanel) {
         }
         MenuRow("   ⌂ Programs", focused = false, onClick = {}) { Value("always") }
         Column(Modifier.padding(top = 14.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
-            Hint("Hidden pages are skipped by the D-pad, swipes, the taskbar arrows and Back.")
+            Hint("Hidden pages are skipped by " + Keypad.hint("the D-pad, swipes", "swipes") + ", the taskbar arrows and Back.")
             Hint("Home and Programs always stay: Programs is the way to every app.")
-            Hint("Dial hidden: holding a number still calls its saved contact.")
+            if (Keypad.present) Hint("Dial hidden: holding a number still calls its saved contact.")
             Hint("Photo frames on a hidden page are kept and come back with it.")
         }
     }
-    Hint("OK or 1–4 shows/hides · Back")
+    Hint(Keypad.hint("OK or 1–4 shows/hides · Back", "Tap to show or hide"))
 }
 
 @Composable
@@ -414,5 +442,5 @@ private fun ColumnScope.PermissionsPane(panel: SettingsPanel) {
             Hint("Lock inbox: Notification access, for per-app counts only (never the text).")
         }
     }
-    Hint("OK opens the system page · Back")
+    Hint(Keypad.hint("OK opens the system page · Back", "Tap to open the system page"))
 }

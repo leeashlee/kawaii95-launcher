@@ -1,5 +1,6 @@
 package app.kawaii95.launcher
 
+import app.kawaii95.launcher.util.Keypad
 import android.annotation.SuppressLint
 import android.view.WindowManager
 import android.os.Build
@@ -56,8 +57,11 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         ScreenScale.init(this)
+        Keypad.init(this)
         super.onCreate(savedInstanceState)
         state = LauncherState(this, lifecycleScope)
+        // Known before the first frame; "auto" follows with the window insets (see SafeArea).
+        ScreenScale.setTop(state.settings.topSpace, cutout = 0)
         // notes.exe: the system folder picker (the launcher has no storage permission of its own).
         val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null) state.notes.setFolder(uri)
@@ -191,6 +195,7 @@ class MainActivity : ComponentActivity() {
             if (event.keyCode == KeyEvent.KEYCODE_BACK && event.isLongPress) shareKeyLog()
             return true
         }
+        Keypad.onKey(event)
         return state.onKey(event) || super.dispatchKeyEvent(event)
     }
 

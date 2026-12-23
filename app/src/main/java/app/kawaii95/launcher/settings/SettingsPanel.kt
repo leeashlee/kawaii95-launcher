@@ -39,6 +39,9 @@ import android.provider.Settings as SystemSettings
 const val PET_COLUMNS = 5
 const val WALL_COLUMNS = 4
 
+private const val TOP_SPACE_MAX = 120
+private const val TOP_SPACE_STEP = 8
+
 /**
  * ⚙ settings.exe (Start › Settings…): a list of rows, each with its value on the right.
  * Up/down moves, OK (or the row's number) changes it or opens its sub-pane, Back steps out.
@@ -60,6 +63,7 @@ class SettingsPanel(
 
     enum class Row {
         Theme, Wallpaper, Pages, Stickers, Pet, HomeTiles, LockScreen, WeatherCity, Units, StepGoal,
+        TopSpace,
         NotesFolder, Photos, RadioApp, MagnifierApp, Permissions, KeyTester, HomeApp, Credits, Updates,
     }
 
@@ -183,6 +187,7 @@ class SettingsPanel(
         }
         Row.Units -> if (s.fahrenheit) "°F" else "°C"
         Row.StepGoal -> "${s.stepGoal}"
+        Row.TopSpace -> if (s.topSpace < 0) "auto" else "${s.topSpace}"
         Row.NotesFolder -> s.notesName.ifEmpty { "none" }
         Row.Photos -> "${state.photos.favourites.size}"
         Row.RadioApp -> state.roleEntry(AppRole.Radio)?.label ?: "not set"
@@ -203,6 +208,7 @@ class SettingsPanel(
         Row.WeatherCity -> "Weather…"
         Row.Units -> "Units"
         Row.StepGoal -> "Step goal"
+        Row.TopSpace -> "Top space"
         Row.NotesFolder -> "Notes folder…"
         Row.Photos -> "Photos…"
         Row.RadioApp -> "${AppRole.Radio.label}…"
@@ -281,7 +287,7 @@ class SettingsPanel(
                 mode = Mode.Weather
             }
             Row.Units -> s.fahrenheit = !s.fahrenheit
-            Row.StepGoal -> stepGoal(+1)
+            Row.StepGoal, Row.TopSpace -> adjust(r, +1)
             Row.NotesFolder -> state.pickNotesFolder()
             Row.Photos -> { photoRow = 0; mode = Mode.Photos }
             Row.RadioApp -> openRole(AppRole.Radio)
@@ -295,6 +301,25 @@ class SettingsPanel(
                 state.checkForUpdate(force = s.updateCheck)
             }
         }
+    }
+
+    /** Rows with a number that ◀ ▶ change. */
+    fun adjustable(r: Row) = r == Row.StepGoal || r == Row.TopSpace
+
+    fun adjust(r: Row, dir: Int) {
+        row = r.ordinal
+        when (r) {
+            Row.StepGoal -> stepGoal(dir)
+            Row.TopSpace -> topSpace(dir)
+            else -> {}
+        }
+    }
+
+    /** auto, then 0 … [TOP_SPACE_MAX] in steps of [TOP_SPACE_STEP], wrapping around. */
+    private fun topSpace(dir: Int) {
+        val steps = listOf(-1) + (0..TOP_SPACE_MAX step TOP_SPACE_STEP)
+        val at = steps.indexOf(s.topSpace).coerceAtLeast(0)
+        s.topSpace = steps[(at + dir + steps.size) % steps.size]
     }
 
     /** 3000 … 15000 in steps of 1000, wrapping around. */
@@ -517,8 +542,8 @@ class SettingsPanel(
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_UP -> if (down) row = (row - 1 + rows.size) % rows.size
                     KeyEvent.KEYCODE_DPAD_DOWN -> if (down) row = (row + 1) % rows.size
-                    KeyEvent.KEYCODE_DPAD_LEFT -> if (down && rows[row] == Row.StepGoal) stepGoal(-1)
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> if (down && rows[row] == Row.StepGoal) stepGoal(+1)
+                    KeyEvent.KEYCODE_DPAD_LEFT -> if (down && adjustable(rows[row])) adjust(rows[row], -1)
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> if (down && adjustable(rows[row])) adjust(rows[row], +1)
                     in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
                         val i = code - KeyEvent.KEYCODE_1
                         if (release && i < rows.size) activate(rows[i])

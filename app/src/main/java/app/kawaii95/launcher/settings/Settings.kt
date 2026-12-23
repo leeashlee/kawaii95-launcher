@@ -46,6 +46,9 @@ class Settings(context: Context) {
 
     var stepGoal by int("step_goal", 6000)
 
+    /** Free space at the top for a camera hole, in design px; -1 = what Android reports. */
+    var topSpace by int("top_space", -1)
+
     /** The package each [AppRole] button opens ("" = its default), and whether detection has run. */
     private var radioApp by string("radio_app", "")
     private var radioDetected by bool("radio_detected", false)

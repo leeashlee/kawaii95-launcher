@@ -1,5 +1,9 @@
 package app.kawaii95.launcher.dial
 
+import androidx.compose.ui.text.style.TextAlign
+import app.kawaii95.launcher.util.Keypad
+import app.kawaii95.launcher.util.ScreenScale
+import app.kawaii95.launcher.theme.LocalTileIcon
 import app.kawaii95.launcher.util.dpx
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -76,6 +80,7 @@ fun ColumnScope.DialContent(state: LauncherState, dialPage: Int) {
                             pressed = current && state.pressed == i,
                             onClick = { state.activateDialSlot(i) },
                             onLongClick = { state.assignDialSlot(i) },
+                            iconSize = if (ScreenScale.tall) K95Size.AVATAR_TALL else K95Size.TILE_ICON,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         ) {
                             if (entry == null) EmptyAvatar() else LetterIcon(entry.name, entry.number)
@@ -118,7 +123,7 @@ private fun EmptyAvatar() {
     val t = LocalK95.current
     Box(
         Modifier
-            .size(K95Size.TILE_ICON.px)
+            .size(LocalTileIcon.current.px)
             .drawBehind {
                 val d = 2.dpx
                 val dash = 6.dpx
@@ -139,7 +144,7 @@ private fun EmptyAvatar() {
             },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText("+", style = k95Text(K95Fonts.title, 32, t.bevel))
+        BasicText("+", style = k95Text(K95Fonts.title, 32 * LocalTileIcon.current / K95Size.TILE_ICON, t.bevel))
     }
 }
 
@@ -154,7 +159,11 @@ private fun Footer(state: LauncherState) {
     ) {
         BevelButton("◀ prev", focused = false, onClick = { state.prevDialPage() })
         // Short on purpose: a longer hint squeezes "next ▶" onto two lines. Empty slots show their "+".
-        BasicText("hold = call", style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink), maxLines = 1)
+        BasicText(
+            Keypad.hint("hold = call", "tap = call\nhold = change"),
+            style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink).copy(textAlign = TextAlign.Center),
+            maxLines = if (Keypad.present) 1 else 2,
+        )
         BevelButton("next ▶", focused = false, onClick = { state.nextDialPage() })
     }
 }
@@ -183,7 +192,7 @@ fun BoxScope.DialMenuWindow(menu: DialMenu) {
             menu.rows.forEachIndexed { i, label ->
                 MenuRow("${i + 1}  $label", focused = menu.row == i, onClick = { menu.choose(i) })
             }
-            BasicText("Back closes", style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink))
+            BasicText(Keypad.hint("Back closes", "Tap outside to close"), style = k95Text(K95Fonts.body, K95Size.SMALL, t.ink))
         }
     }
 }

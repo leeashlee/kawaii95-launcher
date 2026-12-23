@@ -40,6 +40,10 @@ Consequences:
 - **Short screens** (`ScreenScale.compact`, under 720 design px tall, e.g. 480×640) use
   `K95Size.Compact`. Check 480×640 and 540×960 too after layout changes: `adb shell wm size 540x960`
   on the K95_480x800 emulator, then `wm size reset`.
+- **Long screens** (`ScreenScale.tall`, 900+ design px after Top space, e.g. 540×1168): Programs
+  draws icons at 2× and Dial's boxes at 1.5×. Check 540×1168 too. `components/SafeArea.kt` keeps pages clear of a camera hole;
+  with Top space 56+ the status strip wraps around a camera pill (`ScreenScale.pillBar`).
+- **Touch-only phones** (`Keypad.present` false): no focus highlight; write hints with `Keypad.hint(keys, touch)`.
 
 ### Other phones (Android 5.0+, minSdk 21)
 The app also targets older flip phones and Japanese keitai (see README › Other phones). One APK for all:

@@ -1,5 +1,8 @@
 package app.kawaii95.launcher.components
 
+import app.kawaii95.launcher.util.Keypad
+import app.kawaii95.launcher.theme.LocalTileIcon
+import androidx.compose.runtime.CompositionLocalProvider
 import app.kawaii95.launcher.util.ScreenScale
 import app.kawaii95.launcher.util.dpx
 import androidx.compose.foundation.clickable
@@ -205,6 +208,7 @@ fun Tile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    iconSize: Int = K95Size.TILE_ICON,
     icon: @Composable () -> Unit,
 ) {
     val t = LocalK95.current
@@ -239,7 +243,9 @@ fun Tile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 1.px else 6.px),
         ) {
-            Box(Modifier.size(K95Size.TILE_ICON.px), contentAlignment = Alignment.Center) { icon() }
+            Box(Modifier.size(iconSize.px), contentAlignment = Alignment.Center) {
+                CompositionLocalProvider(LocalTileIcon provides iconSize) { icon() }
+            }
             BasicText(
                 label,
                 style = k95Text(K95Fonts.body, if (compact) K95Size.SMALL else K95Size.BODY, t.ink).copy(textAlign = TextAlign.Center),
@@ -320,6 +326,7 @@ fun MenuRow(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val t = LocalK95.current
+    @Suppress("NAME_SHADOWING") val focused = focused && Keypad.present
     Row(
         Modifier
             .fillMaxWidth()

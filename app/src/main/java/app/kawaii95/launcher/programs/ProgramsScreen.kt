@@ -1,5 +1,7 @@
 package app.kawaii95.launcher.programs
 
+import app.kawaii95.launcher.util.ScreenScale
+import app.kawaii95.launcher.theme.LocalTileIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
@@ -71,6 +73,7 @@ fun ColumnScope.ProgramsContent(state: LauncherState, appPage: Int) {
                                 onClick = { state.launchApp(i) },
                                 onLongClick = { state.editApp(i) },
                                 modifier = cell,
+                                iconSize = if (ScreenScale.tall) K95Size.TILE_ICON_TALL else K95Size.TILE_ICON,
                             ) { AppIcon(app) }
                         }
                     }
@@ -98,7 +101,7 @@ fun AppIcon(app: AppEntry) {
     val t = LocalK95.current
     val path = if (t.id == "girly") app.iconGirly else app.iconCamp
     if (path != null) {
-        PixelAssetImage(path, K95Size.TILE_ICON, K95Size.TILE_ICON, Modifier.fillMaxSize())
+        PixelAssetImage(path, LocalTileIcon.current, LocalTileIcon.current, Modifier.fillMaxSize())
     } else {
         LetterIcon(app.label, app.component.packageName)
     }
